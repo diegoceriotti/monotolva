@@ -688,6 +688,12 @@ setTimeout(function(){
         <div class="grid2" style="margin-bottom:10px">
           <div><label>Lote</label><input id="edit-sb-lote"></div>
         </div>
+        <div style="margin-bottom:10px">
+          <label>Pesadas (kg de cada descarga)</label>
+          <div id="edit-sb-pesadas"></div>
+          <button type="button" onclick="agregarPesadaSbEdit()" style="width:auto;margin-top:4px;padding:8px 12px;border-radius:8px;border:1.5px dashed var(--border);background:transparent;font-size:12px;font-weight:800">+ Agregar pesada</button>
+          <div id="edit-sb-pesadas-resumen" style="font-size:12px;font-weight:700;margin-top:6px"></div>
+        </div>
         <div class="grid2">
           <button onclick="cerrarEdicionSilobolsaCerrada()" style="background:transparent"><i class="ti ti-x"></i> Cancelar</button>
           <button class="primary" onclick="guardarEdicionSilobolsaCerrada()"><i class="ti ti-check"></i> Guardar cambios</button>
@@ -715,7 +721,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-07 + aviso al descartar + combinado apagado (03/11)
+    Monotolva — versión 2026-10-07 + aviso al descartar + combinado apagado (03/11) + editar pesadas y ensayos (25/11)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 
@@ -1540,14 +1546,22 @@ function guardarEnsayo(){
   renderEnsayos();
 }
 
+function irAEditarEnsayo(idx){
+  cambiarModo('resumen');
+  abrirEdicionEnsayo(idx);
+}
+
 function renderEnsayos(){
   const cont=document.getElementById('historial-ensayos');
   if(!ensayosGuardados.length){
     cont.innerHTML='<div style="font-size:13px;color:var(--muted)">Sin ensayos registrados aún...</div>';return;
   }
-  cont.innerHTML=ensayosGuardados.slice().reverse().map(e=>`
+  cont.innerHTML=ensayosGuardados.map((e,idx)=>({e,idx})).slice().reverse().map(({e,idx})=>`
     <div class="ensayo-hist-item">
-      <div class="ensayo-hist-desc">${e.desc}</div>
+      <div class="ensayo-hist-desc" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span>${e.desc}</span>
+        <button onclick="irAEditarEnsayo(${idx})" title="Editar" style="width:auto;padding:4px 7px;font-size:12px;background:transparent;border:1px solid var(--border);flex-shrink:0"><i class="ti ti-pencil"></i></button>
+      </div>
       <div class="ensayo-hist-meta"><span>#${e.num} · ${e.fecha} ${e.hora}</span><span style="font-weight:800;color:var(--yellow)">${fmt(Math.round(e.peso))} kg</span></div>
     </div>`).join('');
 }
@@ -1692,6 +1706,7 @@ function guardarEdicionCamionCerrado(){
 
 let silobolsaCerradaEditandoNumero=null;
 
+let sbEditRows=[];
 function abrirEdicionSilobolsaCerrada(numero){
   const primera=silobolsasCerradas.find(s=>s.numero===numero);
   if(!primera)return;
@@ -1699,8 +1714,51 @@ function abrirEdicionSilobolsaCerrada(numero){
   document.getElementById('edit-sb-numero').value=primera.numero||'';
   document.getElementById('edit-sb-producto').value=primera.producto||'Soja';
   document.getElementById('edit-sb-lote').value=primera.lote||'';
+  sbEditRows=[];
+  silobolsasCerradas.forEach((s,ci)=>{
+    if(s.numero!==numero)return;
+    (s.aportes||[]).forEach(a=>{
+      sbEditRows.push({ci,ref:a,num:a.num,fecha:a.fecha||s.fecha||'',hora:a.hora||'',orig:a.kg,kg:a.kg,nuevo:false,quitada:false});
+    });
+  });
+  renderPesadasSbEdit();
   document.getElementById('panel-editar-silobolsa').style.display='block';
   document.getElementById('panel-editar-silobolsa').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function renderPesadasSbEdit(){
+  const wrap=document.getElementById('edit-sb-pesadas');
+  if(!wrap)return;
+  if(!sbEditRows.length){wrap.innerHTML='<div style="font-size:12px;color:var(--muted)">Sin pesadas guardadas.</div>';actualizarTotalSbEdit();return;}
+  wrap.innerHTML=sbEditRows.map((r,i)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;${r.quitada?'opacity:.45':''}">
+      <span style="flex:1;font-size:12px;color:var(--muted)">${r.nuevo?'<b style="color:var(--yellow)">NUEVA</b>':'#'+r.num+' · '+r.fecha+' '+r.hora}${r.quitada?' · <b>SE QUITA</b>':''}</span>
+      <input type="number" inputmode="decimal" step="1" min="1" value="${(r.kg===null||isNaN(r.kg))?'':Math.round(r.kg)}" ${r.quitada?'disabled':''} oninput="sbEditRows[${i}].kg=parseFloat(this.value);actualizarTotalSbEdit()" style="width:110px;text-align:right">
+      <span style="font-size:12px;color:var(--muted)">kg</span>
+      <button type="button" onclick="quitarPesadaSbEdit(${i})" title="${r.quitada?'Deshacer':'Quitar'}" style="width:auto;padding:4px 8px;font-size:12px;background:transparent;border:1px solid var(--border)">${r.quitada?'↺':'✕'}</button>
+    </div>`).join('');
+  actualizarTotalSbEdit();
+}
+
+function actualizarTotalSbEdit(){
+  const res=document.getElementById('edit-sb-pesadas-resumen');
+  if(!res)return;
+  const tot=sbEditRows.filter(r=>!r.quitada).reduce((s,r)=>s+(parseFloat(r.kg)||0),0);
+  res.textContent='Total silobolsa: '+fmt(Math.round(tot))+' kg';
+}
+
+function agregarPesadaSbEdit(){
+  let ci=-1;
+  silobolsasCerradas.forEach((s,i)=>{if(s.numero===silobolsaCerradaEditandoNumero)ci=i;});
+  if(ci<0)return;
+  sbEditRows.push({ci,ref:null,num:null,fecha:'',hora:'',orig:null,kg:null,nuevo:true,quitada:false});
+  renderPesadasSbEdit();
+}
+
+function quitarPesadaSbEdit(i){
+  const r=sbEditRows[i];
+  if(!r)return;
+  if(r.nuevo){sbEditRows.splice(i,1);}else{r.quitada=!r.quitada;}
+  renderPesadasSbEdit();
 }
 
 function cerrarEdicionSilobolsaCerrada(){
@@ -1714,16 +1772,46 @@ function guardarEdicionSilobolsaCerrada(){
   if(!numeroNuevo){alert('El número de silobolsa no puede quedar vacío.');return;}
   const productoNuevo=document.getElementById('edit-sb-producto').value;
   const loteNuevo=document.getElementById('edit-sb-lote').value;
+  // Pesadas
+  const activas=sbEditRows.filter(r=>!r.quitada);
+  if(sbEditRows.length){
+    if(!activas.length){alert('La silobolsa tiene que quedar con al menos una pesada.');return;}
+    for(const r of activas){
+      if(!(r.kg>0)){alert('Revisá los kg de las pesadas: tienen que ser un número mayor a 0 (o quitá la fila).');return;}
+    }
+  }
+  const cambioPesadas=sbEditRows.some(r=>r.nuevo||r.quitada||(r.orig!==null&&Math.abs(r.kg-r.orig)>=0.5));
+  if(cambioPesadas){
+    const totalViejo=silobolsasCerradas.filter(s=>s.numero===silobolsaCerradaEditandoNumero).reduce((s,x)=>s+(x.total||0),0);
+    const totalNuevo=activas.reduce((s,r)=>s+r.kg,0);
+    if(!confirm('Vas a cambiar los kg de la silobolsa '+silobolsaCerradaEditandoNumero+' de '+fmt(Math.round(totalViejo))+' a '+fmt(Math.round(totalNuevo))+' kg.\n\n¿Confirmás?'))return;
+  }
+  const ahora=new Date();
+  const fechaN=ahora.toLocaleDateString('es-AR');
+  const horaN=ahora.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
   // Se aplica a TODOS los cierres que compartan el número original (por si esa
   // silobolsa se cerró más de una vez con el mismo número).
-  silobolsasCerradas.forEach(s=>{
+  silobolsasCerradas.forEach((s,ci)=>{
     if(s.numero===silobolsaCerradaEditandoNumero){
+      if(cambioPesadas){
+        const filas=sbEditRows.filter(r=>r.ci===ci&&!r.quitada);
+        const ap=filas.map(r=>{
+          if(r.nuevo)return {kg:r.kg,fecha:fechaN,hora:horaN,lote:s.lote,agregada:true};
+          const a=Object.assign({},r.ref);
+          if(Math.abs(r.kg-r.orig)>=0.5){a.kg=r.kg;if(a.kgOriginal===undefined)a.kgOriginal=r.orig;}
+          return a;
+        });
+        ap.forEach((a,i)=>{a.num=i+1;});
+        s.aportes=ap;
+        s.total=ap.reduce((t,a)=>t+a.kg,0);
+      }
       s.numero=numeroNuevo;
       s.producto=productoNuevo;
       s.lote=loteNuevo;
       s.ultimaEdicion=Date.now();
     }
   });
+  sbEditRows=[];
   cerrarEdicionSilobolsaCerrada();
   guardarLocal();
   renderResumenDia();
@@ -1937,11 +2025,42 @@ function renderHistorialBolsa(){
   if(!estadoBolsa.aportes.length){
     cont.innerHTML='<div style="font-size:13px;color:var(--muted)">Sin pesadas aún...</div>';return;
   }
-  cont.innerHTML=estadoBolsa.aportes.map(a=>`
+  cont.innerHTML=estadoBolsa.aportes.map((a,i)=>`
     <div class="hist-row">
       <span style="color:var(--muted)">#${a.num} &nbsp;${a.hora} &nbsp;<span style="color:var(--yellow)">${a.lote||'—'}</span></span>
-      <span style="font-weight:700">${fmt(Math.round(a.kg))} kg</span>
+      <span style="display:flex;align-items:center;gap:6px">
+        <span style="font-weight:700">${fmt(Math.round(a.kg))} kg</span>
+        <button onclick="editarPesadaBolsa(${i})" title="Corregir kg" style="width:auto;padding:4px 7px;font-size:12px;background:transparent;border:1px solid var(--border)"><i class="ti ti-pencil"></i></button>
+        <button onclick="quitarPesadaBolsa(${i})" title="Quitar pesada" style="width:auto;padding:4px 7px;font-size:12px;background:transparent;border:1px solid var(--border)"><i class="ti ti-x"></i></button>
+      </span>
     </div>`).join('');
+}
+
+function editarPesadaBolsa(i){
+  if(!estadoBolsa||!estadoBolsa.aportes[i])return;
+  const a=estadoBolsa.aportes[i];
+  const v=prompt('Corregir los kg de la pesada #'+a.num+' (ahora '+Math.round(a.kg)+' kg):',Math.round(a.kg));
+  if(v===null)return;
+  const n=parseFloat(String(v).replace(',','.'));
+  if(!(n>0)){alert('Ingresá un número mayor a 0.');return;}
+  estadoBolsa.total+=n-a.kg;
+  if(a.kgOriginal===undefined)a.kgOriginal=a.kg;
+  a.kg=n;
+  document.getElementById('sb-total').textContent=fmt(Math.round(estadoBolsa.total));
+  renderHistorialBolsa();
+  guardarSesionActiva();
+}
+
+function quitarPesadaBolsa(i){
+  if(!estadoBolsa||!estadoBolsa.aportes[i])return;
+  const a=estadoBolsa.aportes[i];
+  if(!confirm('¿Quitar la pesada #'+a.num+' de '+fmt(Math.round(a.kg))+' kg de esta silobolsa?'))return;
+  estadoBolsa.total-=a.kg;
+  estadoBolsa.aportes.splice(i,1);
+  estadoBolsa.aportes.forEach((x,k)=>{x.num=k+1;});
+  document.getElementById('sb-total').textContent=fmt(Math.round(estadoBolsa.total));
+  renderHistorialBolsa();
+  guardarSesionActiva();
 }
 
 function cerrarSilobolsa(){
