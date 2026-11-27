@@ -302,7 +302,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11)
+    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 </div>
@@ -779,7 +779,7 @@ function armarEditorKg(c){
   if(!wrap)return;
   const ds=c.descargas||[];
   if(ds.length){
-    wrap.innerHTML=ds.map((d,i)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="flex:1;font-size:12px;color:var(--muted)">#${d.num||i+1} · ${d.fecha||''} ${d.hora||''}</span><input type="number" inputmode="decimal" step="1" min="1" class="edit-c-kg" value="${Math.round(d.kg)}" oninput="actualizarTotalKgEdit()" style="width:110px;text-align:right"><span style="font-size:12px;color:var(--muted)">kg</span></div>`).join('');
+    wrap.innerHTML=ds.map((d,i)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="flex:1;font-size:12px;color:var(--muted)">#${d.num||i+1} · ${d.fecha||''} ${d.hora||''}</span><input type="number" inputmode="decimal" step="1" min="1" class="edit-c-kg" value="${Math.round(d.kg)}" oninput="actualizarTotalKgEdit()" style="width:110px;text-align:right"><span style="font-size:12px;color:var(--muted)">kg</span></div><input type="text" class="edit-c-lote-d" value="${String(d.lote||c.lote||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" placeholder="Lote de esta descarga" style="width:100%;margin:-2px 0 10px">`).join('');
   }else{
     wrap.innerHTML=`<div style="display:flex;align-items:center;gap:8px"><span style="flex:1;font-size:12px;color:var(--muted)">Sin descargas guardadas: total cargado</span><input type="number" inputmode="decimal" step="1" min="1" id="edit-c-kg-total" value="${Math.round(c.cargado||0)}" oninput="actualizarTotalKgEdit()" style="width:110px;text-align:right"><span style="font-size:12px;color:var(--muted)">kg</span></div>`;
   }
@@ -795,6 +795,12 @@ function agregarFilaDescarga(){
   div.style.cssText='display:flex;align-items:center;gap:8px;margin-bottom:6px';
   div.innerHTML='<span style="flex:1;font-size:12px;color:var(--yellow);font-weight:700">#'+n+' · NUEVA</span><input type="number" inputmode="decimal" step="1" min="1" class="edit-c-kg-nueva" placeholder="kg" oninput="actualizarTotalKgEdit()" style="width:110px;text-align:right"><span style="font-size:12px;color:var(--muted)">kg</span>';
   wrap.appendChild(div);
+  const li=document.createElement('input');
+  li.type='text';li.className='edit-c-lote-nueva';li.placeholder='Lote de esta descarga';
+  li.style.cssText='width:100%;margin:-2px 0 10px';
+  const oc=ultimoHistorialCamiones[editandoCamionIdx]||{};
+  li.value=((oc.descargas||[]).slice(-1)[0]||{}).lote||oc.lote||'';
+  wrap.appendChild(li);
   const inp=div.querySelector('input');
   if(inp)inp.focus();
 }
@@ -840,11 +846,15 @@ function guardarEdicionCamion(){
   if(dsOrig.length){
     const inputs=document.querySelectorAll('.edit-c-kg');
     const nuevas=[];
-    let cambioKg=false;
+    let cambioKg=false, cambioLote=false, nLote=0;
     for(let i=0;i<dsOrig.length;i++){
       const v=parseFloat(inputs[i]?inputs[i].value:'');
       if(!(v>0)){alert('Los kg de la descarga #'+(dsOrig[i].num||i+1)+' tienen que ser un número mayor a 0.');return;}
       const nd=Object.assign({},dsOrig[i]);
+      const loteInp=document.querySelectorAll('.edit-c-lote-d')[i];
+      const loteViejo=dsOrig[i].lote||orig.lote||'';
+      const loteNuevoD=loteInp?loteInp.value.trim():loteViejo;
+      if(loteNuevoD&&loteNuevoD!==loteViejo){cambioLote=true;nLote++;if(nd.loteOriginal===undefined)nd.loteOriginal=loteViejo;nd.lote=loteNuevoD;}
       if(Math.abs(v-dsOrig[i].kg)>=0.5){
         cambioKg=true;
         nd.kg=v;
@@ -853,6 +863,7 @@ function guardarEdicionCamion(){
       nuevas.push(nd);
     }
     const agregadas=[];
+    const lotesAg=[];
     const filasNuevas=document.querySelectorAll('.edit-c-kg-nueva');
     for(let j=0;j<filasNuevas.length;j++){
       const raw=filasNuevas[j].value.trim();
@@ -860,18 +871,23 @@ function guardarEdicionCamion(){
       const v=parseFloat(raw);
       if(!(v>0)){alert('Los kg de la descarga nueva tienen que ser un número mayor a 0 (o dejala vacía para no agregarla).');return;}
       agregadas.push(v);
+      lotesAg.push((document.querySelectorAll('.edit-c-lote-nueva')[j]||{}).value||'');
     }
     if(agregadas.length){
       const ahora=new Date();
       const fechaN=ahora.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'2-digit'});
       const horaN=ahora.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
       const loteN=(dsOrig[dsOrig.length-1]||{}).lote||orig.lote||'—';
-      agregadas.forEach(v=>nuevas.push({kg:v,hora:horaN,fecha:fechaN,num:nuevas.length+1,lote:loteN,agregada:true}));
+      agregadas.forEach((v,k)=>nuevas.push({kg:v,hora:horaN,fecha:fechaN,num:nuevas.length+1,lote:(lotesAg[k]||'').trim()||loteN,agregada:true}));
     }
-    if(cambioKg||agregadas.length){
+    if(cambioKg||cambioLote||agregadas.length){
       const total=nuevas.reduce((s,x)=>s+x.kg,0);
-      if(!confirm('Vas a cambiar los kg cargados de '+fmt(Math.round(cargadoFinal))+' a '+fmt(Math.round(total))+' kg'+(agregadas.length?' (agregás '+agregadas.length+' descarga'+(agregadas.length>1?'s':'')+')':'')+'.\n\nSe actualiza también en la tablet. ¿Confirmás?'))return;
+      const partes=[];
+      if(cambioKg||agregadas.length)partes.push('cambiar los kg cargados de '+fmt(Math.round(cargadoFinal))+' a '+fmt(Math.round(total))+' kg'+(agregadas.length?' (agregás '+agregadas.length+' descarga'+(agregadas.length>1?'s':'')+')':''));
+      if(cambioLote)partes.push('cambiar el lote de '+nLote+' descarga'+(nLote>1?'s':''));
+      if(!confirm('Vas a '+partes.join(' y ')+'.\n\nSe actualiza también en la tablet. ¿Confirmás?'))return;
       cambios.descargas=nuevas;
+      if(cambioLote){const ls=[...new Set(nuevas.map(x=>x.lote||orig.lote).filter(l=>l&&l!=='—'))];if(ls.length)cambios.lote=ls.join(' + ');}
       cargadoFinal=total;
       cambios.cargado=total;
     }
@@ -900,7 +916,7 @@ function renderPesadasSEdit(){
       <input type="number" inputmode="decimal" step="1" min="1" value="${(r.kg===null||isNaN(r.kg))?'':Math.round(r.kg)}" ${r.quitada?'disabled':''} oninput="sEditRows[${i}].kg=parseFloat(this.value);actualizarTotalSEdit()" style="width:110px;text-align:right">
       <span style="font-size:12px;color:var(--muted)">kg</span>
       <button type="button" onclick="quitarPesadaSEdit(${i})" title="${r.quitada?'Deshacer':'Quitar'}" style="width:auto;flex:0 0 auto;padding:6px 10px;font-size:12px;background:transparent;border:1px solid var(--border);cursor:pointer">${r.quitada?'↺':'✕'}</button>
-    </div>`).join('');
+    </div>${r.quitada?'':`<input type="text" value="${String(r.lote||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" placeholder="Lote de esta pesada" oninput="sEditRows[${i}].lote=this.value" style="width:100%;margin:-2px 0 10px">`}`).join('');
   actualizarTotalSEdit();
 }
 function actualizarTotalSEdit(){
@@ -910,7 +926,7 @@ function actualizarTotalSEdit(){
   res.textContent='Total silobolsa: '+fmt(Math.round(tot))+' kg';
 }
 function agregarPesadaSEdit(){
-  sEditRows.push({ref:null,num:null,hora:'',fecha:'',orig:null,kg:null,nuevo:true,quitada:false});
+  sEditRows.push({ref:null,num:null,hora:'',fecha:'',orig:null,kg:null,lote:document.getElementById('edit-s-lote').value||'',origLote:'',nuevo:true,quitada:false});
   renderPesadasSEdit();
 }
 function quitarPesadaSEdit(i){
@@ -926,7 +942,7 @@ function abrirEdicionSilobolsa(idx){
   document.getElementById('edit-s-numero').value=s.numero||'';
   document.getElementById('edit-s-producto').value=s.producto||'Soja';
   document.getElementById('edit-s-lote').value=s.lote||'';
-  sEditRows=(s.aportes||[]).map(a=>({ref:a,num:a.num,hora:a.hora||'',fecha:a.fecha||s.fecha||'',orig:a.kg,kg:a.kg,nuevo:false,quitada:false}));
+  sEditRows=(s.aportes||[]).map(a=>({ref:a,num:a.num,hora:a.hora||'',fecha:a.fecha||s.fecha||'',orig:a.kg,kg:a.kg,lote:a.lote||s.lote||'',origLote:a.lote||s.lote||'',nuevo:false,quitada:false}));
   renderPesadasSEdit();
   const panel=document.getElementById('panel-editar-silobolsa');
   panel.style.display='block';
@@ -955,22 +971,24 @@ function guardarEdicionSilobolsa(){
       if(!(r.kg>0)){alert('Revisá los kg de las pesadas: tienen que ser un número mayor a 0 (o quitá la fila).');return;}
     }
   }
-  const cambioPesadas=sEditRows.some(r=>r.nuevo||r.quitada||(r.orig!==null&&Math.abs(r.kg-r.orig)>=0.5));
+  const cambioPesadas=sEditRows.some(r=>r.nuevo||r.quitada||(r.orig!==null&&Math.abs(r.kg-r.orig)>=0.5)||((r.lote||'').trim()!==(r.origLote||'').trim()));
   if(cambioPesadas){
     const totalNuevo=activas.reduce((s,r)=>s+r.kg,0);
-    if(!confirm('Vas a cambiar los kg de la silobolsa '+numero+' de '+fmt(Math.round(origS.total||0))+' a '+fmt(Math.round(totalNuevo))+' kg.\n\nSe actualiza también en la tablet. ¿Confirmás?'))return;
+    if(!confirm('Vas a modificar las pesadas de la silobolsa '+numero+' (total: '+fmt(Math.round(origS.total||0))+' → '+fmt(Math.round(totalNuevo))+' kg; incluye cambios de lote si los hiciste).\n\nSe actualiza también en la tablet. ¿Confirmás?'))return;
     const ahora=new Date();
     const fechaN=ahora.toLocaleDateString('es-AR');
     const horaN=ahora.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
     const ap=activas.map(r=>{
-      if(r.nuevo)return {kg:r.kg,fecha:fechaN,hora:horaN,lote:cambios.lote,agregada:true};
+      if(r.nuevo)return {kg:r.kg,fecha:fechaN,hora:horaN,lote:(r.lote||'').trim()||cambios.lote,agregada:true};
       const a=Object.assign({},r.ref);
+      if((r.lote||'').trim()&&(r.lote||'').trim()!==(r.origLote||'').trim()){if(a.loteOriginal===undefined)a.loteOriginal=r.origLote;a.lote=(r.lote||'').trim();}
       if(Math.abs(r.kg-r.orig)>=0.5){a.kg=r.kg;if(a.kgOriginal===undefined)a.kgOriginal=r.orig;}
       return a;
     });
     ap.forEach((a,i)=>{a.num=i+1;});
     cambios.aportes=ap;
     cambios.total=ap.reduce((t,a)=>t+a.kg,0);
+    if(cambios.lote===(origS.lote||'')){const ls=[...new Set(ap.map(a=>a.lote).filter(Boolean))];if(ls.length)cambios.lote=ls.join(' + ');}
   }
   db.ref('historial/silobolsas/'+editandoSilobolsaIdx).update(cambios)
     .then(()=>cerrarEdicionSilobolsa())
