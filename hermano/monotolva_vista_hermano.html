@@ -307,7 +307,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha (29/11)
+    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 </div>
@@ -568,6 +568,21 @@ function cambioHas(){
 function totalKgFiltrado(){
   return obtenerCamionesFiltrados(ultimoHistorialCamiones).reduce((s,{c})=>s+kgFiltro(c),0);
 }
+// Silobolsas: pesadas (aportes) cuyo lote coincide con el filtro de lote. Solo con filtro de lote activo.
+function silosDelLote(){
+  if(!filtroLote)return [];
+  const out=[];
+  (ultimoHistorialSilobolsas||[]).forEach(sb=>{
+    if(filtroProducto&&sb.producto!==filtroProducto)return;
+    (sb.aportes||[]).forEach(a=>{
+      if(!loteCoincide(a.lote||sb.lote))return;
+      if(filtroFecha&&fechaARaISO(a.fecha||sb.fecha)!==filtroFecha)return;
+      out.push({sb,a,kg:a.kg||0});
+    });
+  });
+  return out;
+}
+function kgSilosDelLote(){return silosDelLote().reduce((t,x)=>t+x.kg,0);}
 function textoRinde(kg,has){
   const r=kg/has;
   return fmt(Math.round(r))+' kg/ha ('+(r/1000).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2})+' tn/ha)';
@@ -575,8 +590,9 @@ function textoRinde(kg,has){
 function actualizarRindeVivo(){
   const el=document.getElementById('rinde-vivo');if(!el)return;
   const has=valorHas();
-  if(!has){el.textContent='';return;}
-  el.textContent='Rinde: '+textoRinde(totalKgFiltrado(),has)+' sobre '+has.toLocaleString('es-AR')+' ha';
+  if(!has){const k=kgSilosDelLote();el.textContent=k>0?'Silobolsas de este lote: '+fmt(Math.round(k))+' kg (se suman al reporte)':'';return;}
+  const kc=totalKgFiltrado(), ks=kgSilosDelLote();
+  el.textContent='Rinde: '+textoRinde(kc+ks,has)+' sobre '+has.toLocaleString('es-AR')+' ha'+(ks>0?' (camiones '+fmt(Math.round(kc))+' kg + silobolsas '+fmt(Math.round(ks))+' kg)':'');
 }
 
 function limpiarFiltrosCamiones(){
@@ -666,12 +682,22 @@ function generarReporte(){
       <tbody>${filas}</tbody>
     </table>
     <div class="rep-total">
-      Total cargado: ${fmt(Math.round(totalCargado))} kg
-    </div>${valorHas()>0?`
-    <div class="rep-total" style="margin-top:4px">
-      Superficie${filtroLote?' del lote "'+filtroLote+'"':''}: ${valorHas().toLocaleString('es-AR')} ha<br>
-      Rinde: ${textoRinde(totalCargado,valorHas())}
-    </div>`:''}`;
+      Total cargado${(filtroLote&&kgSilosDelLote()>0)?" en camiones":""}: ${fmt(Math.round(totalCargado))} kg
+    </div>${(()=>{
+      const sl=silosDelLote(), ks=sl.reduce((t,x)=>t+x.kg,0), tot=totalCargado+ks, has=valorHas();
+      let h='';
+      if(sl.length){
+        h+=`<table style="margin-top:10px"><thead><tr><th>Silobolsa</th><th>Pesada</th><th>Fecha</th><th>Lote</th><th>Producto</th><th>Kg</th></tr></thead><tbody>`+
+          sl.map(x=>`<tr><td>${x.sb.numero||'—'}</td><td>#${x.a.num||''}</td><td>${x.a.fecha||x.sb.fecha||'-'}</td><td>${x.a.lote||x.sb.lote||'-'}</td><td>${x.sb.producto||'-'}</td><td style="text-align:right">${fmt(Math.round(x.kg))}</td></tr>`).join('')+
+          `</tbody></table>
+        <div class="rep-total" style="margin-top:6px">Total silobolsas del lote: ${fmt(Math.round(ks))} kg</div>
+        <div class="rep-total" style="margin-top:4px;border-top:2px solid #000;padding-top:4px">TOTAL DEL LOTE (camiones + silobolsas): ${fmt(Math.round(tot))} kg</div>`;
+      }
+      if(has>0){
+        h+=`<div class="rep-total" style="margin-top:4px">Superficie${filtroLote?' del lote "'+filtroLote+'"':''}: ${has.toLocaleString('es-AR')} ha<br>Rinde: ${textoRinde(tot,has)}</div>`;
+      }
+      return h;
+    })()}`;
 
   setTimeout(()=>window.print(),150);
 }
