@@ -192,6 +192,11 @@ setTimeout(function(){
         <div><label>Lote</label><input id="filtro-lote" placeholder="Ej: Lote 12" oninput="aplicarFiltrosCamiones()"></div>
         <div><label>Comprador</label><input id="filtro-comprador" placeholder="Ej: Roagro" oninput="aplicarFiltrosCamiones()"></div>
       </div>
+      <div style="margin-bottom:8px">
+        <label>Hectáreas del lote (para calcular rinde)</label>
+        <input id="filtro-has" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Ej: 45,5" oninput="cambioHas()">
+        <div id="rinde-vivo" style="font-size:12px;margin-top:4px;color:var(--muted)"></div>
+      </div>
       <div class="grid2" style="margin-bottom:8px">
         <div>
           <label>Producto</label>
@@ -302,7 +307,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11)
+    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha (29/11)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 </div>
@@ -537,7 +542,41 @@ function aplicarFiltrosCamiones(){
   filtroLote=document.getElementById('filtro-lote').value.trim().toLowerCase();
   filtroComprador=document.getElementById('filtro-comprador').value.trim().toLowerCase();
   filtroProducto=document.getElementById('filtro-producto').value;
+  cargarHasDelLote();
   renderCamiones(ultimoHistorialCamiones);
+  actualizarRindeVivo();
+}
+
+// --- Hectáreas por lote (se guardan en este dispositivo, una vez por lote) ---
+function hasClave(){return (document.getElementById('filtro-lote').value||'').trim().toLowerCase();}
+function leerHasGuardadas(){try{return JSON.parse(localStorage.getItem('monotolva_has_lotes')||'{}');}catch(e){return {};}}
+function cargarHasDelLote(){
+  const k=hasClave(), el=document.getElementById('filtro-has');
+  if(!k){return;}
+  const g=leerHasGuardadas();
+  el.value=(g[k]!==undefined)?g[k]:'';
+}
+function valorHas(){
+  const v=parseFloat(String(document.getElementById('filtro-has').value).replace(',','.'));
+  return (isFinite(v)&&v>0)?v:0;
+}
+function cambioHas(){
+  const k=hasClave();
+  if(k){const g=leerHasGuardadas();const v=valorHas();if(v>0)g[k]=v;else delete g[k];try{localStorage.setItem('monotolva_has_lotes',JSON.stringify(g));}catch(e){}}
+  actualizarRindeVivo();
+}
+function totalKgFiltrado(){
+  return obtenerCamionesFiltrados(ultimoHistorialCamiones).reduce((s,{c})=>s+kgFiltro(c),0);
+}
+function textoRinde(kg,has){
+  const r=kg/has;
+  return fmt(Math.round(r))+' kg/ha ('+(r/1000).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2})+' tn/ha)';
+}
+function actualizarRindeVivo(){
+  const el=document.getElementById('rinde-vivo');if(!el)return;
+  const has=valorHas();
+  if(!has){el.textContent='';return;}
+  el.textContent='Rinde: '+textoRinde(totalKgFiltrado(),has)+' sobre '+has.toLocaleString('es-AR')+' ha';
 }
 
 function limpiarFiltrosCamiones(){
@@ -549,6 +588,8 @@ function limpiarFiltrosCamiones(){
   document.getElementById('filtro-comprador').value='';
   document.getElementById('filtro-producto').value='';
   document.getElementById('agrupar-comprador').checked=false;
+  document.getElementById('filtro-has').value='';
+  document.getElementById('rinde-vivo').textContent='';
   filtroFecha='';filtroDestino='';filtroCarta='';filtroChofer='';filtroLote='';filtroComprador='';filtroProducto='';
   renderCamiones(ultimoHistorialCamiones);
 }
@@ -626,7 +667,11 @@ function generarReporte(){
     </table>
     <div class="rep-total">
       Total cargado: ${fmt(Math.round(totalCargado))} kg
-    </div>`;
+    </div>${valorHas()>0?`
+    <div class="rep-total" style="margin-top:4px">
+      Superficie${filtroLote?' del lote "'+filtroLote+'"':''}: ${valorHas().toLocaleString('es-AR')} ha<br>
+      Rinde: ${textoRinde(totalCargado,valorHas())}
+    </div>`:''}`;
 
   setTimeout(()=>window.print(),150);
 }
