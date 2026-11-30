@@ -302,7 +302,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11)
+    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 </div>
@@ -576,7 +576,7 @@ function generarReporte(){
   let compradorActual=null, subtotalGrupo=0;
   const filasArr=[];
   ordenados.forEach(({c},i)=>{
-    totalCargado+=(c.cargado||0);
+    totalCargado+=kgFiltro(c);
     if(agrupar){
       const claveActual=c.comprador||'Sin comprador';
       if(claveActual!==compradorActual){
@@ -588,7 +588,7 @@ function generarReporte(){
         subtotalGrupo=0;
         filasArr.push(`<tr><td colspan="10" style="background:#eee;font-weight:800;padding-top:10px">${claveActual}</td></tr>`);
       }
-      subtotalGrupo+=(c.cargado||0);
+      subtotalGrupo+=kgFiltro(c);
     }
     filasArr.push(`<tr>
       <td>${c.patente||'—'}</td>
@@ -600,7 +600,7 @@ function generarReporte(){
       <td>${c.comprador||'—'}</td>
       <td>${c.lote||'—'}</td>
       <td>${c.nombreDe||'—'}</td>
-      <td style="text-align:right">${fmt(Math.round(c.cargado||0))}</td>
+      <td style="text-align:right">${fmt(Math.round(kgFiltro(c)))}${filtroLote&&kgFiltro(c)!==(c.cargado||0)?' <span style="font-size:10px;color:#555">(de '+fmt(Math.round(c.cargado||0))+')</span>':''}</td>
     </tr>`);
   });
   // Cerramos el último grupo con su subtotal.
@@ -615,7 +615,7 @@ function generarReporte(){
     <div class="rep-meta">
       Generado: ${ahora}<br>
       ${filtrosAplicados.length ? 'Filtros aplicados: '+filtrosAplicados.join(' · ') : 'Sin filtros aplicados (todos los camiones)'}<br>
-      Cantidad de camiones incluidos: ${ordenados.length}
+      Cantidad de camiones incluidos: ${ordenados.length}${filtroLote?'<br>Con el filtro de lote se suman solo las descargas de ese lote (no el total del camión).':''}
     </div>
     <table>
       <thead><tr>
@@ -631,13 +631,21 @@ function generarReporte(){
   setTimeout(()=>window.print(),150);
 }
 
+// Con filtro de lote: se cuentan SOLO las descargas de ese lote (no el camión entero).
+function loteCoincide(txt){return (txt||'').toLowerCase().includes(filtroLote);}
+function kgFiltro(c){
+  if(!filtroLote)return c.cargado||0;
+  const ds=c.descargas||[];
+  if(!ds.length)return c.cargado||0;
+  return ds.filter(d=>loteCoincide(d.lote||c.lote)).reduce((s,d)=>s+(d.kg||0),0);
+}
 function obtenerCamionesFiltrados(lista){
   let conIdx=lista.map((c,idx)=>({c,idx}));
   if(filtroFecha)conIdx=conIdx.filter(({c})=>fechaARaISO(c.fecha)===filtroFecha);
   if(filtroDestino)conIdx=conIdx.filter(({c})=>c.destino===filtroDestino);
   if(filtroCarta)conIdx=conIdx.filter(({c})=>(c.carta||'').toLowerCase().includes(filtroCarta));
   if(filtroChofer)conIdx=conIdx.filter(({c})=>(c.chofer||'').toLowerCase().includes(filtroChofer));
-  if(filtroLote)conIdx=conIdx.filter(({c})=>(c.lote||'').toLowerCase().includes(filtroLote));
+  if(filtroLote)conIdx=conIdx.filter(({c})=>loteCoincide(c.lote)||(c.descargas||[]).some(d=>loteCoincide(d.lote)));
   if(filtroComprador)conIdx=conIdx.filter(({c})=>(c.comprador||'').toLowerCase().includes(filtroComprador));
   if(filtroProducto)conIdx=conIdx.filter(({c})=>c.producto===filtroProducto);
   return conIdx;
@@ -656,8 +664,8 @@ function renderFilaCamion(c, idx, idDetalle){
     <div style="display:flex;justify-content:space-between;align-items:center">
       <strong>${c.patente||'—'} <i class="ti ti-chevron-down" style="font-size:13px;color:var(--muted)"></i></strong>
       <span style="display:flex;align-items:center;gap:6px">
-        <span style="font-size:13px;font-weight:700;color:var(--text)">${fmt(Math.round(c.cargado||0))} kg</span>
-        <span class="pill ${ok?'verde':'azul'}">${diff>=0?'+':''}${fmt(Math.round(diff))} kg</span>
+        <span style="font-size:13px;font-weight:700;color:var(--text)">${fmt(Math.round(kgFiltro(c)))} kg</span>
+        ${(filtroLote&&kgFiltro(c)!==(c.cargado||0))?`<span class="pill gris">de ${fmt(Math.round(c.cargado||0))} kg</span>`:`<span class="pill ${ok?'verde':'azul'}">${diff>=0?'+':''}${fmt(Math.round(diff))} kg</span>`}
         <button class="edit-btn" onclick="event.stopPropagation();abrirEdicionCamion(${idx})" title="Editar"><i class="ti ti-pencil"></i></button>
       </span>
     </div>
@@ -699,7 +707,7 @@ function renderCamiones(lista){
   ordenada.forEach(({c,idx})=>{
     const clave=c.comprador||'Sin comprador';
     if(!grupos[clave]){grupos[clave]={total:0,items:[]};ordenGrupos.push(clave);}
-    grupos[clave].total+=(c.cargado||0);
+    grupos[clave].total+=kgFiltro(c);
     grupos[clave].items.push({c,idx});
   });
   let contadorFila=0;
