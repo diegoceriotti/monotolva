@@ -326,7 +326,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12)
+    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 </div>
@@ -759,8 +759,17 @@ function generarReporte(){
       const sl=silosDelLote(), ks=sl.reduce((t,x)=>t+x.kg,0), al=ajustesDelLote(), ka=al.reduce((t,a)=>t+(a.kg||0),0), tot=totalCargado+ks+ka, has=valorHas();
       let h='';
       if(sl.length){
-        h+=`<table style="margin-top:10px"><thead><tr><th>Silobolsa</th><th>Pesada</th><th>Fecha</th><th>Lote</th><th>Producto</th><th>Kg</th></tr></thead><tbody>`+
-          sl.map(x=>`<tr><td>${escH(x.sb.numero||'—')}</td><td>#${x.a.num||''}</td><td>${escH(x.a.fecha||x.sb.fecha||'-')}</td><td>${escH(x.a.lote||x.sb.lote||'-')}</td><td>${escH(x.sb.producto||'-')}</td><td style="text-align:right">${fmt(Math.round(x.kg))}</td></tr>`).join('')+
+        // Una sola fila por silobolsa (suma de sus pesadas de este lote), no cada descarga.
+        const grupos=[];
+        sl.forEach(x=>{
+          let g=grupos.find(q=>q.sb===x.sb);
+          if(!g){g={sb:x.sb,kg:0,lotes:[],fechas:[]};grupos.push(g);}
+          g.kg+=x.kg;
+          const lt=x.a.lote||x.sb.lote||'-'; if(!g.lotes.includes(lt))g.lotes.push(lt);
+          const fe=x.a.fecha||x.sb.fecha; if(fe&&!g.fechas.includes(fe))g.fechas.push(fe);
+        });
+        h+=`<table style="margin-top:10px"><thead><tr><th>Silobolsa</th><th>Fecha</th><th>Lote</th><th>Producto</th><th>Kg</th></tr></thead><tbody>`+
+          grupos.map(g=>`<tr><td>${escH(g.sb.numero||'—')}</td><td>${escH(g.fechas.length?(g.fechas.length>1?g.fechas[0]+' a '+g.fechas[g.fechas.length-1]:g.fechas[0]):'-')}</td><td>${escH(g.lotes.join(', '))}</td><td>${escH(g.sb.producto||'-')}</td><td style="text-align:right">${fmt(Math.round(g.kg))}</td></tr>`).join('')+
           `</tbody></table>
         <div class="rep-total" style="margin-top:6px">Total silobolsas del lote: ${fmt(Math.round(ks))} kg</div>`;
       }
