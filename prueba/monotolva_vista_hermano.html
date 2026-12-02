@@ -212,6 +212,25 @@ setTimeout(function(){
         <input id="filtro-has" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Ej: 45,5" oninput="cambioHas()">
         <div id="rinde-vivo" style="font-size:12px;margin-top:4px;color:var(--muted)"></div>
       </div>
+      <div style="margin-bottom:8px">
+        <div id="ajustes-lista"></div>
+        <button type="button" onclick="abrirAjuste()" style="background:transparent;margin-top:4px"><i class="ti ti-plus"></i> Agregar ajuste al lote (kg extra)</button>
+        <div id="aj-form" style="display:none;margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--panel)">
+          <div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:6px">Ajuste manual al total del lote</div>
+          <div class="grid2" style="margin-bottom:8px">
+            <div><label>Lote</label><input id="aj-lote" placeholder="Ej: Chiru"></div>
+            <div><label>Kg (negativo resta)</label><input id="aj-kg" type="number" inputmode="decimal" step="1" placeholder="Ej: 8000"></div>
+          </div>
+          <div class="grid2" style="margin-bottom:8px">
+            <div><label>Detalle</label><input id="aj-nota" placeholder="Ej: Acoplado"></div>
+            <div><label>Fecha</label><input id="aj-fecha" type="date"></div>
+          </div>
+          <div style="margin-bottom:8px"><label>Producto (opcional)</label>
+            <select id="aj-prod"><option value="">—</option><option value="Soja">Soja</option><option value="Maíz">Maíz</option><option value="Trigo">Trigo</option><option value="Girasol">Girasol</option><option value="Sorgo">Sorgo</option><option value="Otro">Otro</option></select></div>
+          <div class="grid2"><button type="button" onclick="cerrarAjuste()" style="background:transparent">Cancelar</button><button type="button" class="primary" onclick="guardarAjuste()">Guardar ajuste</button></div>
+          <div id="aj-error" style="color:#ff8a80;font-size:12px;margin-top:6px"></div>
+        </div>
+      </div>
       <div class="grid2" style="margin-bottom:8px">
         <div>
           <label>Producto</label>
@@ -328,7 +347,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-10 · campañas v2 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) (PRUEBA)
+    Monotolva — versión 2026-10-10 · campañas v2 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) (PRUEBA)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 </div>
@@ -551,6 +570,14 @@ db.ref('lotes').on('value', snap=>{
   renderTodoH();
 });
 
+// ── AJUSTES MANUALES DE LOTE (nodo aparte, no se pisa con el sync de la tablet) ──
+db.ref('ajustes_lote').on('value', snap=>{
+  const o=snap.val()||{};
+  ultimoAjustes=Object.keys(o).map(id=>Object.assign({id},o[id])).filter(a=>a&&!a.borrado);
+  renderAjustesLista();
+  actualizarRindeVivo();
+});
+
 } // fin iniciarEscuchas
 
 // ── Login ───────────────────────────────────────────────
@@ -650,6 +677,7 @@ function aplicarFiltrosCamiones(){
   filtroProducto=document.getElementById('filtro-producto').value;
   cargarHasDelLote();
   renderCamiones(ultimoHistorialCamiones);
+  renderAjustesLista();
   actualizarRindeVivo();
 }
 
@@ -689,6 +717,50 @@ function silosDelLote(){
   return out;
 }
 function kgSilosDelLote(){return silosDelLote().reduce((t,x)=>t+x.kg,0);}
+
+// Ajustes manuales (ej: un acoplado que salió de ese lote y no figura en los camiones).
+let ultimoAjustes=[];
+function escH(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function fechaAjLinda(iso){const p=(iso||'').split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:(iso||'-');}
+function ajustesDelLote(){
+  if(!filtroLote)return [];
+  return ultimoAjustes.filter(a=>{
+    if(!loteCoincide(a.lote))return false;
+    if(filtroFecha&&a.fecha!==filtroFecha)return false;
+    if(filtroProducto&&a.producto&&a.producto!==filtroProducto)return false;
+    return true;
+  }).sort((x,y)=>(x.ts||0)-(y.ts||0));
+}
+function kgAjustesDelLote(){return ajustesDelLote().reduce((t,a)=>t+(a.kg||0),0);}
+function renderAjustesLista(){
+  const el=document.getElementById('ajustes-lista');if(!el)return;
+  const l=ajustesDelLote();
+  el.innerHTML=l.map(a=>`<div class="hist-row" style="padding:6px 4px"><span style="font-size:12px;color:var(--muted)">Ajuste · ${escH(a.nota||'sin detalle')} · ${escH(a.lote)} · ${fechaAjLinda(a.fecha)}</span><span style="display:flex;align-items:center;gap:6px"><b>${a.kg>0?'+':''}${fmt(Math.round(a.kg))} kg</b><button type="button" class="edit-btn" onclick="borrarAjuste('${escH(a.id)}')" title="Quitar ajuste">✕</button></span></div>`).join('');
+}
+function abrirAjuste(){
+  document.getElementById('aj-lote').value=document.getElementById('filtro-lote').value.trim();
+  document.getElementById('aj-kg').value='';
+  document.getElementById('aj-nota').value='';
+  document.getElementById('aj-prod').value=document.getElementById('filtro-producto').value||'';
+  document.getElementById('aj-fecha').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+  document.getElementById('aj-error').textContent='';
+  document.getElementById('aj-form').style.display='block';
+}
+function cerrarAjuste(){document.getElementById('aj-form').style.display='none';}
+function guardarAjuste(){
+  const lote=document.getElementById('aj-lote').value.trim();
+  const kg=parseFloat(String(document.getElementById('aj-kg').value).replace(',','.'));
+  const err=document.getElementById('aj-error');
+  if(!lote){err.textContent='Poné el lote.';return;}
+  if(!isFinite(kg)||kg===0){err.textContent='Poné los kg (distintos de 0).';return;}
+  const reg={lote,kg,nota:document.getElementById('aj-nota').value.trim(),fecha:document.getElementById('aj-fecha').value,producto:document.getElementById('aj-prod').value,ts:Date.now()};
+  db.ref('ajustes_lote').push(reg).then(()=>{cerrarAjuste();}).catch(e=>{err.textContent='No se pudo guardar: '+(e&&e.message?e.message:e);});
+}
+function borrarAjuste(id){
+  const a=ultimoAjustes.find(x=>x.id===id);if(!a)return;
+  if(!confirm('¿Quitar el ajuste de '+fmt(Math.round(a.kg))+' kg ('+(a.nota||'sin detalle')+') del lote '+a.lote+'?'))return;
+  db.ref('ajustes_lote/'+id).update({borrado:true,borradoTs:Date.now()});
+}
 function textoRinde(kg,has){
   const r=kg/has;
   return fmt(Math.round(r))+' kg/ha ('+(r/1000).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2})+' tn/ha)';
@@ -696,9 +768,9 @@ function textoRinde(kg,has){
 function actualizarRindeVivo(){
   const el=document.getElementById('rinde-vivo');if(!el)return;
   const has=valorHas();
-  if(!has){const k=kgSilosDelLote();el.textContent=k>0?'Silobolsas de este lote: '+fmt(Math.round(k))+' kg (se suman al reporte)':'';return;}
-  const kc=totalKgFiltrado(), ks=kgSilosDelLote();
-  el.textContent='Rinde: '+textoRinde(kc+ks,has)+' sobre '+has.toLocaleString('es-AR')+' ha'+(ks>0?' (camiones '+fmt(Math.round(kc))+' kg + silobolsas '+fmt(Math.round(ks))+' kg)':'');
+  if(!has){const k=kgSilosDelLote(), a=kgAjustesDelLote();el.textContent=(k>0?'Silobolsas de este lote: '+fmt(Math.round(k))+' kg (se suman al reporte). ':'')+(a?'Ajustes: '+fmt(Math.round(a))+' kg (se suman al reporte).':'');return;}
+  const kc=totalKgFiltrado(), ks=kgSilosDelLote(), ka=kgAjustesDelLote();
+  el.textContent='Rinde: '+textoRinde(kc+ks+ka,has)+' sobre '+has.toLocaleString('es-AR')+' ha'+((ks||ka)?' (camiones '+fmt(Math.round(kc))+(ks?' + silobolsas '+fmt(Math.round(ks)):'')+(ka?' + ajustes '+fmt(Math.round(ka)):'')+' kg)':'');
 }
 
 function limpiarFiltrosCamiones(){
@@ -788,19 +860,27 @@ function generarReporte(){
       <tbody>${filas}</tbody>
     </table>
     <div class="rep-total">
-      Total cargado${(filtroLote&&kgSilosDelLote()>0)?" en camiones":""}: ${fmt(Math.round(totalCargado))} kg
+      Total cargado${(filtroLote&&(silosDelLote().length||ajustesDelLote().length))?" en camiones":""}: ${fmt(Math.round(totalCargado))} kg
     </div>${(()=>{
-      const sl=silosDelLote(), ks=sl.reduce((t,x)=>t+x.kg,0), tot=totalCargado+ks, has=valorHas();
+      const sl=silosDelLote(), ks=sl.reduce((t,x)=>t+x.kg,0), al=ajustesDelLote(), ka=al.reduce((t,a)=>t+(a.kg||0),0), tot=totalCargado+ks+ka, has=valorHas();
       let h='';
       if(sl.length){
         h+=`<table style="margin-top:10px"><thead><tr><th>Silobolsa</th><th>Pesada</th><th>Fecha</th><th>Lote</th><th>Producto</th><th>Kg</th></tr></thead><tbody>`+
-          sl.map(x=>`<tr><td>${x.sb.numero||'—'}</td><td>#${x.a.num||''}</td><td>${x.a.fecha||x.sb.fecha||'-'}</td><td>${x.a.lote||x.sb.lote||'-'}</td><td>${x.sb.producto||'-'}</td><td style="text-align:right">${fmt(Math.round(x.kg))}</td></tr>`).join('')+
+          sl.map(x=>`<tr><td>${escH(x.sb.numero||'—')}</td><td>#${x.a.num||''}</td><td>${escH(x.a.fecha||x.sb.fecha||'-')}</td><td>${escH(x.a.lote||x.sb.lote||'-')}</td><td>${escH(x.sb.producto||'-')}</td><td style="text-align:right">${fmt(Math.round(x.kg))}</td></tr>`).join('')+
           `</tbody></table>
-        <div class="rep-total" style="margin-top:6px">Total silobolsas del lote: ${fmt(Math.round(ks))} kg</div>
-        <div class="rep-total" style="margin-top:4px;border-top:2px solid #000;padding-top:4px">TOTAL DEL LOTE (camiones + silobolsas): ${fmt(Math.round(tot))} kg</div>`;
+        <div class="rep-total" style="margin-top:6px">Total silobolsas del lote: ${fmt(Math.round(ks))} kg</div>`;
+      }
+      if(al.length){
+        h+=`<table style="margin-top:10px"><thead><tr><th>Ajuste manual</th><th>Fecha</th><th>Lote</th><th>Producto</th><th>Kg</th></tr></thead><tbody>`+
+          al.map(a=>`<tr><td>${escH(a.nota||'sin detalle')}</td><td>${fechaAjLinda(a.fecha)}</td><td>${escH(a.lote)}</td><td>${escH(a.producto||'-')}</td><td style="text-align:right">${fmt(Math.round(a.kg))}</td></tr>`).join('')+
+          `</tbody></table>
+        <div class="rep-total" style="margin-top:6px">Total ajustes manuales: ${fmt(Math.round(ka))} kg</div>`;
+      }
+      if(sl.length||al.length){
+        h+=`<div class="rep-total" style="margin-top:4px;border-top:2px solid #000;padding-top:4px">TOTAL DEL LOTE (camiones${sl.length?' + silobolsas':''}${al.length?' + ajustes':''}): ${fmt(Math.round(tot))} kg</div>`;
       }
       if(has>0){
-        h+=`<div class="rep-total" style="margin-top:4px">Superficie${filtroLote?' del lote "'+filtroLote+'"':''}: ${has.toLocaleString('es-AR')} ha<br>Rinde: ${textoRinde(tot,has)}</div>`;
+        h+=`<div class="rep-total" style="margin-top:4px">Superficie${filtroLote?' del lote "'+escH(filtroLote)+'"':''}: ${has.toLocaleString('es-AR')} ha<br>Rinde: ${textoRinde(tot,has)}</div>`;
       }
       return h;
     })()}`;
