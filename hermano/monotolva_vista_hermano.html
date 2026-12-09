@@ -249,6 +249,7 @@ setTimeout(function(){
       </div>
       <button onclick="limpiarFiltrosCamiones()" style="background:transparent"><i class="ti ti-x"></i> Limpiar filtros</button>
       <button class="primary" onclick="generarReporte()" style="margin-top:8px"><i class="ti ti-file-download"></i> Generar reporte (PDF)</button>
+      <button class="primary" onclick="generarExcel()" style="margin-top:8px"><i class="ti ti-table-export"></i> Descargar Excel (.xlsx)</button>
     </div>
     <div id="panel-editar-camion" style="display:none;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:12px">
       <div style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:10px">Editando camión</div>
@@ -341,7 +342,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12) + campaña editable (09/12) + silobolsas por campaña (09/12) + reporte sin hojas en blanco (09/12) + filtro y carga "a nombre de" otros (09/12) + nombres combinables (09/12)
+    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12) + campaña editable (09/12) + silobolsas por campaña (09/12) + reporte sin hojas en blanco (09/12) + filtro y carga "a nombre de" otros (09/12) + nombres combinables (09/12) + Excel del reporte (09/12)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 </div>
@@ -782,15 +783,8 @@ function limpiarFiltrosCamiones(){
   renderCamiones(ultimoHistorialCamiones);
 }
 
-function generarReporte(){
-  const conIdx=obtenerCamionesFiltrados(ultimoHistorialCamiones);
-  if(!conIdx.length){alert('No hay camiones que coincidan con el filtro actual para incluir en el reporte.');return;}
-  let ordenados=conIdx.slice().reverse();
-  const agrupar=document.getElementById('agrupar-comprador') && document.getElementById('agrupar-comprador').checked;
-  if(agrupar){
-    ordenados=ordenados.slice().sort((a,b)=>(a.c.comprador||'Sin comprador').localeCompare(b.c.comprador||'Sin comprador'));
-  }
-
+// Lista de filtros aplicados (la usan el reporte PDF y el Excel).
+function textoFiltros(agrupar){
   const filtrosAplicados=[];
   if(filtroFecha)filtrosAplicados.push('Fecha: '+filtroFecha.split('-').reverse().join('/'));
   if(filtroDestino)filtrosAplicados.push('Destino: '+filtroDestino);
@@ -803,6 +797,120 @@ function generarReporte(){
   if(filtroNombre.length)filtrosAplicados.push('A nombre de: '+filtroNombre.map(n=>n==='__otros__'?'Otros (todos los demás)':n).join(' + '));
   if(agrupar)filtrosAplicados.push('Agrupado por comprador');
   if(!filtroLote&&document.getElementById('incluir-silos').checked)filtrosAplicados.push('Incluye silobolsas'+(filtroCamp?' de la campaña '+filtroCamp:''));
+
+  return filtrosAplicados;
+}
+
+// ── EXCEL (.xlsx) sin librerías: arma el archivo a mano (zip sin comprimir) ──
+function xlsxEsc(t){return String(t==null?'':t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function xlsxCol(n){let r='';n++;while(n>0){const m=(n-1)%26;r=String.fromCharCode(65+m)+r;n=Math.floor((n-1)/26);}return r;}
+function xlsxHoja(filas,anchos){
+  const rows=filas.map((fila,ri)=>'<row r="'+(ri+1)+'">'+fila.map((cel,ci)=>{
+    if(cel===null||cel===undefined||cel==='')return '';
+    const o=(typeof cel==='object')?cel:{v:cel};
+    const ref=xlsxCol(ci)+(ri+1);
+    const num=typeof o.v==='number'&&isFinite(o.v);
+    const st=num?((o.d?4:2)+(o.b?1:0)):(o.b?1:0);
+    return num?'<c r="'+ref+'" s="'+st+'"><v>'+o.v+'</v></c>':'<c r="'+ref+'" s="'+st+'" t="inlineStr"><is><t xml:space="preserve">'+xlsxEsc(o.v)+'</t></is></c>';
+  }).join('')+'</row>').join('');
+  const cols=anchos?'<cols>'+anchos.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols>':'';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"/></sheetViews>'+cols+'<sheetData>'+rows+'</sheetData></worksheet>';
+}
+function xlsxZip(files){
+  const enc=new TextEncoder(), parts=[], central=[]; let offset=0;
+  const T=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;T[n]=c>>>0;}
+  const crc=d=>{let c=0xFFFFFFFF;for(let i=0;i<d.length;i++)c=T[(c^d[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;};
+  const u16=n=>[n&255,(n>>>8)&255], u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+  const now=new Date(), dt=((now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1))&0xFFFF, dd=(((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate())&0xFFFF;
+  files.forEach(f=>{
+    const name=enc.encode(f.name), data=enc.encode(f.text), c=crc(data);
+    const lh=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(dt),...u16(dd),...u32(c),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0)]);
+    parts.push(lh,name,data); central.push({name,c,size:data.length,offset}); offset+=lh.length+name.length+data.length;
+  });
+  let cdSize=0; const cds=[];
+  central.forEach(e=>{
+    const h=new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(dt),...u16(dd),...u32(e.c),...u32(e.size),...u32(e.size),...u16(e.name.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(e.offset)]);
+    cds.push(h,e.name); cdSize+=h.length+e.name.length;
+  });
+  const end=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(central.length),...u16(central.length),...u32(cdSize),...u32(offset),...u16(0)]);
+  return new Blob([...parts,...cds,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function xlsxLibro(hojas){ // hojas: [{nombre, filas, anchos}]
+  const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const files=[
+    {name:'[Content_Types].xml',text:X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+hojas.map((h,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>'},
+    {name:'_rels/.rels',text:X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {name:'xl/workbook.xml',text:X+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+hojas.map((h,i)=>'<sheet name="'+xlsxEsc(h.nombre)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>'},
+    {name:'xl/_rels/workbook.xml.rels',text:X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+hojas.map((h,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(hojas.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+    {name:'xl/styles.xml',text:X+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="3" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'}
+  ];
+  hojas.forEach((h,i)=>files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',text:xlsxHoja(h.filas,h.anchos)}));
+  return xlsxZip(files);
+}
+function silosAgrupados(sl){
+  const grupos=[];
+  sl.forEach(x=>{
+    let g=grupos.find(q=>q.sb===x.sb);
+    if(!g){g={sb:x.sb,kg:0,lotes:[],fechas:[]};grupos.push(g);}
+    g.kg+=x.kg;
+    const lt=x.a.lote||x.sb.lote||'-'; if(!g.lotes.includes(lt))g.lotes.push(lt);
+    const fe=x.a.fecha||x.sb.fecha; if(fe&&!g.fechas.includes(fe))g.fechas.push(fe);
+  });
+  return grupos;
+}
+function generarExcel(){
+  const conIdx=obtenerCamionesFiltrados(ultimoHistorialCamiones);
+  const agrupar=document.getElementById('agrupar-comprador')&&document.getElementById('agrupar-comprador').checked;
+  let ord=conIdx.slice().reverse();
+  if(agrupar)ord=ord.slice().sort((a,b)=>(a.c.comprador||'Sin comprador').localeCompare(b.c.comprador||'Sin comprador'));
+  const sl=silosDelLote(), al=ajustesDelLote();
+  if(!ord.length&&!sl.length&&!al.length){alert('No hay camiones ni silobolsas que coincidan con el filtro actual.');return;}
+  const filtros=textoFiltros(agrupar);
+  const kc=ord.reduce((t,{c})=>t+kgFiltro(c),0), ks=sl.reduce((t,x)=>t+x.kg,0), ka=al.reduce((t,a)=>t+(a.kg||0),0), tot=kc+ks+ka, has=valorHas();
+  const H=t=>({v:t,b:true});
+  const hojas=[];
+  // Resumen
+  const res=[[H('Monotolva — Reporte')],['Generado',new Date().toLocaleString('es-AR')],['Filtros',filtros.length?filtros.join(' · '):'Sin filtros (todo)'],[],
+    [H('Concepto'),H('Kg')],['Camiones ('+ord.length+')',{v:Math.round(kc)}]];
+  if(sl.length)res.push(['Silobolsas ('+silosAgrupados(sl).length+')',{v:Math.round(ks)}]);
+  if(al.length)res.push(['Ajustes manuales',{v:Math.round(ka)}]);
+  res.push([H(filtroLote?'TOTAL DEL LOTE':'TOTAL'),{v:Math.round(tot),b:true}]);
+  if(has>0){res.push([],['Superficie (ha)',{v:has,d:true}],[H('Rinde (kg/ha)'),{v:Math.round(tot/has),b:true}],['Rinde (tn/ha)',{v:Math.round(tot/has)/1000,d:true}]);}
+  hojas.push({nombre:'Resumen',filas:res,anchos:[26,60]});
+  // Camiones
+  const cam=[[H('Patente'),H('Fecha'),H('Chofer'),H('Producto'),H('Destino'),H('Carta'),H('Comprador'),H('Lote'),H('A nombre de'),H('Campaña'),H('Cargado (kg)'),H('Total del camión (kg)')]];
+  ord.forEach(({c})=>cam.push([c.patente||'',c.fecha||'',c.chofer||'',c.producto||'',c.destino||'',c.carta||'',c.comprador||'',c.lote||'',c.nombreDe||'',campDeReg(c,c.fecha),{v:Math.round(kgFiltro(c))},{v:Math.round(c.cargado||0)}]));
+  cam.push([H('TOTAL'),'','','','','','','','','',{v:Math.round(kc),b:true}]);
+  hojas.push({nombre:'Camiones',filas:cam,anchos:[11,12,16,10,14,14,18,16,14,10,14,18]});
+  if(sl.length){
+    const sb=[[H('Silobolsa'),H('Fecha'),H('Lote'),H('Producto'),H('Kg')]];
+    silosAgrupados(sl).forEach(g=>sb.push([g.sb.numero||'',g.fechas.length>1?g.fechas[0]+' a '+g.fechas[g.fechas.length-1]:(g.fechas[0]||''),g.lotes.join(', '),g.sb.producto||'',{v:Math.round(g.kg)}]));
+    sb.push([H('TOTAL'),'','','',{v:Math.round(ks),b:true}]);
+    hojas.push({nombre:'Silobolsas',filas:sb,anchos:[12,24,20,12,12]});
+  }
+  if(al.length){
+    const aj=[[H('Detalle'),H('Fecha'),H('Lote'),H('Producto'),H('Kg')]];
+    al.forEach(a=>aj.push([a.nota||'',fechaAjLinda(a.fecha),a.lote||'',a.producto||'',{v:Math.round(a.kg||0)}]));
+    aj.push([H('TOTAL'),'','','',{v:Math.round(ka),b:true}]);
+    hojas.push({nombre:'Ajustes',filas:aj,anchos:[26,12,20,12,12]});
+  }
+  const blob=xlsxLibro(hojas);
+  const d=new Date(), nombre='Monotolva_reporte_'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.xlsx';
+  const url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url;a.download=nombre;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+
+function generarReporte(){
+  const conIdx=obtenerCamionesFiltrados(ultimoHistorialCamiones);
+  if(!conIdx.length){alert('No hay camiones que coincidan con el filtro actual para incluir en el reporte.');return;}
+  let ordenados=conIdx.slice().reverse();
+  const agrupar=document.getElementById('agrupar-comprador') && document.getElementById('agrupar-comprador').checked;
+  if(agrupar){
+    ordenados=ordenados.slice().sort((a,b)=>(a.c.comprador||'Sin comprador').localeCompare(b.c.comprador||'Sin comprador'));
+  }
+
+  const filtrosAplicados=textoFiltros(agrupar);
 
   let totalCargado=0;
   let compradorActual=null, subtotalGrupo=0;
