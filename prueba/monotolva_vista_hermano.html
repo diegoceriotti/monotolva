@@ -206,7 +206,7 @@ setTimeout(function(){
       </div>
       <div style="margin-bottom:8px">
         <label>A nombre de</label>
-        <select id="filtro-nombre" onchange="aplicarFiltrosCamiones()"></select>
+        <div id="filtro-nombre-box" style="display:flex;flex-wrap:wrap;gap:8px 16px"></div>
       </div>
       <div class="grid2" style="margin-bottom:8px">
         <div><label>Lote</label><input id="filtro-lote" placeholder="Ej: Lote 12" oninput="aplicarFiltrosCamiones()"></div>
@@ -487,16 +487,17 @@ function nombreDeSet(selId,val){
   else{s.value='__otro__';t.style.display='block';t.value=val;}
 }
 function nombreCoincide(n){
-  if(!filtroNombre)return true;
-  if(filtroNombre==='__otros__')return !!n&&!NOMBRES_DE.includes(n);
-  return n===filtroNombre;
+  if(!filtroNombre.length)return true;
+  if(n&&filtroNombre.includes(n))return true;
+  return filtroNombre.includes('__otros__')&&!!n&&!NOMBRES_DE.includes(n);
 }
 function refrescarNombreOpts(){
-  const sel=document.getElementById('filtro-nombre');if(!sel)return;
+  const box=document.getElementById('filtro-nombre-box');if(!box)return;
   const otros=new Set();
   (ultimoHistorialCamiones||[]).forEach(c=>{if(c&&c.nombreDe&&!NOMBRES_DE.includes(c.nombreDe))otros.add(c.nombreDe);});
-  sel.innerHTML='<option value="">Todos</option>'+NOMBRES_DE.map(n=>'<option value="'+escNom(n)+'">'+escNom(n)+'</option>').join('')+'<option value="__otros__">Otros (todos los demás)</option>'+[...otros].sort().map(n=>'<option value="'+escNom(n)+'">&nbsp;&nbsp;↳ '+escNom(n)+'</option>').join('');
-  sel.value=filtroNombre;
+  filtroNombre.forEach(n=>{if(n!=='__otros__'&&!NOMBRES_DE.includes(n))otros.add(n);});
+  const item=(v,txt,sangria)=>'<label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;font-weight:600;font-size:13px'+(sangria?';margin-left:10px':'')+'"><input type="checkbox" value="'+escNom(v)+'"'+(filtroNombre.includes(v)?' checked':'')+' onchange="aplicarFiltrosCamiones()" style="width:auto;accent-color:var(--green)">'+escNom(txt)+'</label>';
+  box.innerHTML=NOMBRES_DE.map(n=>item(n,n)).join('')+item('__otros__','Otros (todos los demás)')+[...otros].sort().map(n=>item(n,'↳ '+n,true)).join('');
 }
 function nombreDeCambio(selId){
   const s=document.getElementById(selId), t=document.getElementById(selId+'-otro');
@@ -701,7 +702,7 @@ function fechaARaISO(f){
   return y+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0');
 }
 
-let filtroNombre='';
+let filtroNombre=[];
 let filtroFecha='', filtroDestino='', filtroCarta='', filtroChofer='', filtroLote='', filtroComprador='', filtroProducto='';
 
 function aplicarFiltrosCamiones(){
@@ -712,7 +713,7 @@ function aplicarFiltrosCamiones(){
   filtroLote=document.getElementById('filtro-lote').value.trim().toLowerCase();
   filtroComprador=document.getElementById('filtro-comprador').value.trim().toLowerCase();
   filtroProducto=document.getElementById('filtro-producto').value;
-  filtroNombre=document.getElementById('filtro-nombre').value;
+  filtroNombre=[...document.querySelectorAll('#filtro-nombre-box input:checked')].map(i=>i.value);
   cargarHasDelLote();
   renderCamiones(ultimoHistorialCamiones);
   renderAjustesLista();
@@ -819,7 +820,7 @@ function limpiarFiltrosCamiones(){
   document.getElementById('filtro-lote').value='';
   document.getElementById('filtro-comprador').value='';
   document.getElementById('filtro-producto').value='';
-  document.getElementById('filtro-nombre').value='';filtroNombre='';
+  filtroNombre=[];refrescarNombreOpts();
   document.getElementById('agrupar-comprador').checked=false;
   document.getElementById('filtro-has').value='';
   document.getElementById('rinde-vivo').textContent='';
@@ -844,7 +845,7 @@ function generarReporte(){
   if(filtroLote)filtrosAplicados.push('Lote contiene: "'+filtroLote+'"');
   if(filtroComprador)filtrosAplicados.push('Comprador contiene: "'+filtroComprador+'"');
   if(filtroProducto)filtrosAplicados.push('Producto: '+filtroProducto);
-  if(filtroNombre)filtrosAplicados.push('A nombre de: '+(filtroNombre==='__otros__'?'Otros':filtroNombre));
+  if(filtroNombre.length)filtrosAplicados.push('A nombre de: '+filtroNombre.map(n=>n==='__otros__'?'Otros (todos los demás)':n).join(' + '));
   if(agrupar)filtrosAplicados.push('Agrupado por comprador');
 
   let totalCargado=0;
@@ -954,7 +955,7 @@ function obtenerCamionesFiltrados(lista){
   if(filtroLote)conIdx=conIdx.filter(({c})=>loteCoincide(c.lote)||(c.descargas||[]).some(d=>loteCoincide(d.lote)));
   if(filtroComprador)conIdx=conIdx.filter(({c})=>(c.comprador||'').toLowerCase().includes(filtroComprador));
   if(filtroProducto)conIdx=conIdx.filter(({c})=>c.producto===filtroProducto);
-  if(filtroNombre)conIdx=conIdx.filter(({c})=>nombreCoincide(c.nombreDe));
+  if(filtroNombre.length)conIdx=conIdx.filter(({c})=>nombreCoincide(c.nombreDe));
   if(loteH)conIdx=conIdx.filter(({c})=>kgLoteEnCamion(c,loteH)>0);
   return conIdx;
 }
