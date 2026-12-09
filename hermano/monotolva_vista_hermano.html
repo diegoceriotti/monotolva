@@ -56,7 +56,7 @@ h1{font-size:19px;font-weight:800;margin-bottom:0.25rem;display:flex;align-items
 .pill.verde{background:rgba(62,142,90,0.2);color:#7FCB9B}
 .pill.azul{background:rgba(46,109,164,0.2);color:#7FB0E0}
 .pill.gris{background:rgba(141,149,160,0.2);color:var(--muted)}
-.nav-tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:1rem}
+.nav-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:1rem}
 .nav-tab{padding:10px 6px;border-radius:8px;border:1.5px solid var(--border);background:var(--panel);color:var(--muted);font-size:12px;font-weight:800;text-align:center;cursor:pointer;text-transform:uppercase;letter-spacing:0.3px}
 .nav-tab.activo{background:var(--yellow);color:#1a1300;border-color:var(--yellow)}
 .live-dot{width:9px;height:9px;border-radius:50%;background:var(--muted);display:inline-block;margin-right:6px}
@@ -98,6 +98,9 @@ button.primary{background:var(--green);color:#fff;border-color:var(--green)}
 .login-title{font-size:18px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase}
 .login-sub{font-size:12px;color:var(--muted)}
 .login-error{min-height:16px;font-size:12px;color:#ff8079;font-weight:700}
+.cuit-n{font-size:11px;margin-top:3px;min-height:14px;color:var(--muted)}
+.cuit-n.ok{color:var(--green)}
+.cuit-n.mal{color:#e5534b}
 </style>
 </head>
 <body>
@@ -106,6 +109,7 @@ button.primary{background:var(--green);color:#fff;border-color:var(--green)}
   <div id="splash-title">Monotolva Hno</div>
   <div id="splash-sub">Ceriotti Desarrollos para el Agro</div>
 </div>
+
 <script>
 setTimeout(function(){
   var sp = document.getElementById('splash-screen');
@@ -167,6 +171,7 @@ setTimeout(function(){
     <button class="nav-tab activo" id="tab-camiones" onclick="cambiarTab('camiones')"><i class="ti ti-truck"></i> Camiones</button>
     <button class="nav-tab" id="tab-silobolsas" onclick="cambiarTab('silobolsas')"><i class="ti ti-package"></i> Silobolsas</button>
     <button class="nav-tab" id="tab-ensayos" onclick="cambiarTab('ensayos')"><i class="ti ti-flask"></i> Ensayos</button>
+    <button class="nav-tab" id="tab-cpe" onclick="cambiarTab('cpe')"><i class="ti ti-file-text"></i> Carta porte</button>
   </div>
 
   <div class="card" id="panel-camiones">
@@ -342,8 +347,104 @@ setTimeout(function(){
     <div id="lista-ensayos"><div class="vacio">Sin datos todavía...</div></div>
   </div>
 
+    <!-- CARTA DE PORTE (datos para cargar en ARCA) -->
+  <div class="card" id="panel-cpe" style="display:none">
+    <datalist id="dl-cuit"></datalist>
+    <div class="card-title"><i class="ti ti-file-text"></i> Carta de porte electrónica — datos para cargar en ARCA</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:12px">Esto no emite la carta: arma la ficha con todos los datos (CUIT incluidos) para cargarla en ARCA sin tipear de nuevo. La libreta y las operaciones se guardan en la nube.</div>
+
+    <div style="background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:12px">
+      <div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px">1 · Libreta de CUIT</div>
+      <div class="grid2" style="margin-bottom:8px">
+        <div><label>Nombre / razón social</label><input id="lib-nombre" placeholder="Ej: LDC ARGENTINA S.A."></div>
+        <div><label>CUIT</label><input id="lib-cuit" inputmode="numeric" maxlength="13" placeholder="11 dígitos" oninput="cuitInput(this)"><div class="cuit-n" id="lib-cuit-n"></div></div>
+      </div>
+      <div class="grid2" style="margin-bottom:8px">
+        <div><label>Tipo</label><select id="lib-tipo"><option>Productor / titular</option><option>Comprador / destinatario</option><option>Destino (planta)</option><option>Transportista</option><option>Chofer</option><option>Otro</option></select></div>
+        <div style="display:flex;align-items:flex-end"><button class="primary" style="width:100%" onclick="cpeGuardarLibreta()"><i class="ti ti-plus"></i> Agregar a la libreta</button></div>
+      </div>
+      <div id="lib-error" style="font-size:12px;color:var(--red,#e5534b)"></div>
+      <input id="lib-buscar" placeholder="Buscar en la libreta…" oninput="cpeRenderLibreta()" style="margin:6px 0">
+      <div id="lib-lista"></div>
+    </div>
+
+    <div style="background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:12px">
+      <div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px">2 · Operaciones (datos que no cambian de camión a camión)</div>
+      <div class="grid2" style="margin-bottom:8px">
+        <select id="op-sel" onchange="cpeCargarOp()"></select>
+        <button onclick="cpeNuevaOp()"><i class="ti ti-plus"></i> Nueva operación</button>
+      </div>
+      <div id="op-form" style="display:none">
+        <div style="margin-bottom:8px"><label>Nombre de la operación</label><input id="op-nombre" placeholder="Ej: Trigo → ACA Timbúes con LDC"></div>
+        <div class="grid2" style="margin-bottom:8px"><div><label>Titular de la carta</label><input class="cuit" id="op-titular" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-titular-n"></div></div><div><label>Flete pagador</label><input class="cuit" id="op-fletepag" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-fletepag-n"></div></div></div>
+        <div class="grid2" style="margin-bottom:8px"><div><label>Rte. comercial venta primaria</label><input class="cuit" id="op-remitente" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-remitente-n"></div></div><div><label>Representante entregador</label><input class="cuit" id="op-entregador" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-entregador-n"></div></div></div>
+        <div class="grid2" style="margin-bottom:8px"><div><label>Destinatario</label><input class="cuit" id="op-destinatario" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-destinatario-n"></div></div><div><label>Destino (empresa)</label><input class="cuit" id="op-destino" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-destino-n"></div></div></div>
+        <div class="grid2" style="margin-bottom:8px">
+          <div><label>Grano / especie</label><input id="op-grano" placeholder="Trigo"></div>
+          <div><label>Tipo</label><input id="op-tipo" placeholder="Trigo Pan"></div>
+        </div>
+        <div class="grid2" style="margin-bottom:8px">
+          <div><label>Campaña</label><input id="op-campana" placeholder="2627"></div>
+          <div><label>Procedencia: tipo</label><input id="op-tproc" placeholder="silo bolsa"></div>
+        </div>
+        <div class="grid2" style="margin-bottom:8px">
+          <div><label>Procedencia: localidad</label><input id="op-loc"></div>
+          <div><label>Provincia</label><input id="op-prov"></div>
+        </div>
+        <div class="grid2" style="margin-bottom:8px">
+          <div><label>Latitud</label><input id="op-lat" placeholder="32° 05' 45''"></div>
+          <div><label>Longitud</label><input id="op-lng" placeholder="61° 16' 30''"></div>
+        </div>
+        <div class="grid2" style="margin-bottom:8px">
+          <div><label>Planta destino N°</label><input id="op-planta"></div>
+          <div><label>Dirección destino</label><input id="op-dir"></div>
+        </div>
+        <div class="grid2" style="margin-bottom:8px">
+          <div><label>Localidad destino</label><input id="op-dloc"></div>
+          <div><label>Provincia destino</label><input id="op-dprov"></div>
+        </div>
+        <div class="grid2" style="margin-bottom:8px">
+          <div><label>Kms a recorrer</label><input id="op-km" type="number" min="0"></div>
+          <div><label>Tarifa</label><input id="op-tarifa" type="number" min="0" step="any"></div>
+        </div>
+        <div id="op-error" style="font-size:12px;color:var(--red,#e5534b);margin-bottom:6px"></div>
+        <div class="grid2">
+          <button onclick="cpeBorrarOp()" style="background:transparent"><i class="ti ti-trash"></i> Borrar</button>
+          <button class="primary" onclick="cpeGuardarOp()"><i class="ti ti-check"></i> Guardar operación</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:12px">
+      <div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px">3 · Carta de este camión</div>
+      <div style="margin-bottom:8px"><label>Traer datos de un camión cargado (opcional)</label><select id="cpe-camion" onchange="cpeTraerCamion()"></select></div>
+      <div class="grid2" style="margin-bottom:8px"><div><label>Empresa transportista</label><input class="cuit" id="cpe-transp" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="cpe-transp-n"></div></div><div><label>Chofer</label><input class="cuit" id="cpe-chofer" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="cpe-chofer-n"></div></div></div>
+      <div class="grid2" style="margin-bottom:8px">
+        <div><label>Dominio chasis</label><input id="cpe-chasis" placeholder="BQQ552" style="text-transform:uppercase"></div>
+        <div><label>Dominio acoplado</label><input id="cpe-acop" placeholder="BSO764" style="text-transform:uppercase"></div>
+      </div>
+      <div class="grid3" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:8px">
+        <div><label>Bruto (kg)</label><input id="cpe-bruto" type="number" oninput="cpePesos('bruto')"></div>
+        <div><label>Tara (kg)</label><input id="cpe-tara" type="number" oninput="cpePesos('tara')"></div>
+        <div><label>Neto (kg)</label><input id="cpe-neto" type="number" oninput="cpePesos('neto')"></div>
+      </div>
+      <div class="grid2" style="margin-bottom:8px">
+        <div><label>Partida (fecha y hora)</label><input id="cpe-partida" type="datetime-local"></div>
+        <div><label>N° de turno</label><input id="cpe-turno" placeholder="TIM…"></div>
+      </div>
+      <div class="grid2" style="margin-bottom:8px">
+        <div><label>Kms (si cambia)</label><input id="cpe-km" type="number" min="0"></div>
+        <div><label>Tarifa (si cambia)</label><input id="cpe-tarifa" type="number" min="0" step="any"></div>
+      </div>
+      <button class="primary" style="width:100%" onclick="cpeArmarFicha()"><i class="ti ti-clipboard-check"></i> Armar ficha</button>
+      <div id="cpe-error" style="font-size:12px;color:var(--red,#e5534b);margin-top:6px"></div>
+      <pre id="cpe-ficha" style="display:none;white-space:pre-wrap;font-size:12px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px;margin-top:10px"></pre>
+      <button id="cpe-copiar" onclick="cpeCopiar()" style="display:none;width:100%;margin-top:8px"><i class="ti ti-copy"></i> Copiar ficha</button>
+    </div>
+  </div>
+
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12) + campaña editable (09/12) + silobolsas por campaña (09/12) + reporte sin hojas en blanco (09/12) + filtro y carga "a nombre de" otros (09/12) + nombres combinables (09/12) + Excel igual al PDF (09/12) + reparto Diego/Hernán (09/12)
+    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12) + campaña editable (09/12) + silobolsas por campaña (09/12) + reporte sin hojas en blanco (09/12) + filtro y carga "a nombre de" otros (09/12) + nombres combinables (09/12) + Excel igual al PDF (09/12) + reparto Diego/Hernán (09/12) + carta de porte: libreta y ficha (09/12)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 </div>
@@ -519,6 +620,18 @@ db.ref('ajustes_lote').on('value', snap=>{
   refrescarCampOpts();
   renderAjustesLista();
   actualizarRindeVivo();
+});
+
+db.ref('cpe_libreta').on('value', snap=>{
+  const o=snap.val()||{};
+  cpeLibreta=Object.keys(o).map(id=>Object.assign({id},o[id])).filter(x=>x&&!x.borrado).sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||''));
+  cpeRefrescarDatalist(); cpeRenderLibreta();
+  document.querySelectorAll('#panel-cpe input.cuit').forEach(cuitInput);
+});
+db.ref('cpe_operaciones').on('value', snap=>{
+  const o=snap.val()||{};
+  cpeOps=Object.keys(o).map(id=>Object.assign({id},o[id])).filter(x=>x&&!x.borrado);
+  cpeRenderOps();
 });
 
 } // fin iniciarEscuchas
@@ -711,6 +824,7 @@ function kgSilosDelLote(){return silosDelLote().reduce((t,x)=>t+x.kg,0);}
 
 // Ajustes manuales (ej: un acoplado que salió de ese lote y no figura en los camiones).
 let ultimoAjustes=[];
+let cpeLibreta=[], cpeOps=[], cpeOpNueva=false;
 function escH(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function fechaAjLinda(iso){const p=(iso||'').split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:(iso||'-');}
 function ajustesDelLote(){
@@ -1108,6 +1222,7 @@ function renderCamiones(lista){
   const cont=document.getElementById('lista-camiones');
   ultimoHistorialCamiones=lista;
   renderBalanceReparto(lista);
+  try{cpeCargarCamiones();}catch(e){}
   refrescarNombreOpts();
   refrescarCampOpts();
   if(!lista.length){cont.innerHTML='<div class="vacio">Sin datos todavía...</div>';return;}
@@ -1476,9 +1591,171 @@ function renderEnsayos(lista){
     </div>`).join('');
 }
 
+
+// ══ CARTA DE PORTE: libreta de CUIT + operaciones + ficha (nube: cpe_libreta, cpe_operaciones) ══
+function cuitValido(c){
+  c=String(c||'').replace(/\D/g,''); if(c.length!==11)return false;
+  const w=[5,4,3,2,7,6,5,4,3,2]; let t=0; for(let i=0;i<10;i++)t+=w[i]*Number(c[i]);
+  let dv=11-(t%11); if(dv===11)dv=0; if(dv===10)return false;
+  return dv===Number(c[10]);
+}
+function cuitFmt(c){c=String(c||'').replace(/\D/g,'');return c.length===11?c.slice(0,2)+'-'+c.slice(2,10)+'-'+c.slice(10):c;}
+function cpeNombreDe(c){c=String(c||'').replace(/\D/g,'');const x=cpeLibreta.find(l=>String(l.cuit)===c);return x?x.nombre:'';}
+function cuitInput(el){
+  const n=document.getElementById(el.id+'-n');
+  const v=el.value.trim();
+  if(!/^[\d\-\s]*$/.test(v)){ if(n){n.textContent='';n.className='cuit-n';} return; } // está escribiendo un nombre: que el listado sugiera
+  const d=v.replace(/\D/g,'');
+  if(d!==v && /\D/.test(v) && d.length<=11){el.value=d;}
+  if(!n)return;
+  if(d.length===0){n.textContent='';n.className='cuit-n';return;}
+  if(d.length<11){n.textContent=d.length+'/11 dígitos';n.className='cuit-n';return;}
+  if(!cuitValido(d)){n.textContent='CUIT inválido (revisá el número)';n.className='cuit-n mal';return;}
+  const nm=cpeNombreDe(d);
+  n.textContent=nm?('✓ '+nm):'CUIT válido, no está en la libreta';
+  n.className='cuit-n '+(nm?'ok':'');
+}
+function cpeRefrescarDatalist(){
+  const dl=document.getElementById('dl-cuit'); if(!dl)return;
+  dl.innerHTML=cpeLibreta.map(l=>'<option value="'+escH(l.cuit)+'" label="'+escH(l.nombre+' · '+(l.tipo||''))+'">'+escH(l.nombre)+'</option>').join('');
+}
+function cpeRenderLibreta(){
+  const el=document.getElementById('lib-lista'); if(!el)return;
+  const q=(document.getElementById('lib-buscar').value||'').toLowerCase().trim();
+  const l=cpeLibreta.filter(x=>!q||(x.nombre||'').toLowerCase().includes(q)||String(x.cuit).includes(q.replace(/\D/g,'')||'§'));
+  el.innerHTML=l.length?l.map(x=>'<div class="hist-row" style="padding:6px 4px"><span style="font-size:13px"><b>'+escH(x.nombre)+'</b><br><span style="font-size:11px;color:var(--muted)">'+cuitFmt(x.cuit)+' · '+escH(x.tipo||'')+'</span></span><button type="button" class="edit-btn" onclick="cpeBorrarLibreta(\''+escH(x.id)+'\')" title="Quitar">✕</button></div>').join(''):'<div class="vacio">Libreta vacía: agregá el primer CUIT.</div>';
+}
+function cpeGuardarLibreta(){
+  const err=document.getElementById('lib-error'); err.textContent='';
+  const nombre=document.getElementById('lib-nombre').value.trim();
+  const cuit=document.getElementById('lib-cuit').value.replace(/\D/g,'');
+  if(!nombre){err.textContent='Poné el nombre.';return;}
+  if(!cuitValido(cuit)){err.textContent='El CUIT no es válido (11 dígitos con verificador correcto).';return;}
+  const reg={nombre,cuit,tipo:document.getElementById('lib-tipo').value,ts:Date.now()};
+  const ya=cpeLibreta.find(x=>String(x.cuit)===cuit);
+  const op=ya?db.ref('cpe_libreta/'+ya.id).update(reg):db.ref('cpe_libreta').push(reg);
+  op.then(()=>{document.getElementById('lib-nombre').value='';document.getElementById('lib-cuit').value='';document.getElementById('lib-cuit-n').textContent='';})
+    .catch(e=>{err.textContent='No se pudo guardar: '+(e&&e.message?e.message:e);});
+}
+function cpeBorrarLibreta(id){
+  const x=cpeLibreta.find(l=>l.id===id); if(!x)return;
+  if(!confirm('¿Quitar "'+x.nombre+'" de la libreta?'))return;
+  db.ref('cpe_libreta/'+id).update({borrado:true,borradoTs:Date.now()});
+}
+// ── operaciones ──
+const CPE_OP_CUITS=['titular','fletepag','remitente','entregador','destinatario','destino'];
+const CPE_OP_TXT=['nombre','grano','tipo','campana','tproc','loc','prov','lat','lng','planta','dir','dloc','dprov','km','tarifa'];
+function cpeRenderOps(){
+  const sel=document.getElementById('op-sel'); if(!sel)return;
+  const cur=sel.value;
+  sel.innerHTML='<option value="">— elegir operación —</option>'+cpeOps.map(o=>'<option value="'+escH(o.id)+'">'+escH(o.nombre||'(sin nombre)')+'</option>').join('');
+  if(cpeOps.some(o=>o.id===cur))sel.value=cur;
+  cpeFormOp(cpeOps.find(o=>o.id===sel.value));
+}
+function cpeFormOp(o){
+  const f=document.getElementById('op-form'); if(!o&&!cpeOpNueva){f.style.display='none';return;}
+  f.style.display='block'; o=o||{};
+  CPE_OP_CUITS.forEach(k=>{const e=document.getElementById('op-'+k);e.value=o[k]||'';cuitInput(e);});
+  CPE_OP_TXT.forEach(k=>{document.getElementById('op-'+k).value=o[k]==null?'':o[k];});
+  document.getElementById('op-error').textContent='';
+}
+function cpeCargarOp(){cpeOpNueva=false;cpeFormOp(cpeOps.find(o=>o.id===document.getElementById('op-sel').value));}
+function cpeNuevaOp(){cpeOpNueva=true;document.getElementById('op-sel').value='';cpeFormOp({titular:'',campana:''});}
+function cpeGuardarOp(){
+  const err=document.getElementById('op-error'); err.textContent='';
+  const o={ts:Date.now()};
+  for(const k of CPE_OP_CUITS){const v=document.getElementById('op-'+k).value.replace(/\D/g,'');if(v&&!cuitValido(v)){err.textContent='CUIT inválido en "'+k+'".';return;}o[k]=v;}
+  CPE_OP_TXT.forEach(k=>{o[k]=document.getElementById('op-'+k).value.trim();});
+  if(!o.nombre){err.textContent='Poné un nombre a la operación.';return;}
+  const id=document.getElementById('op-sel').value;
+  const r=id?db.ref('cpe_operaciones/'+id).update(o):db.ref('cpe_operaciones').push(o);
+  r.then(x=>{cpeOpNueva=false;if(!id&&x&&x.key){setTimeout(()=>{document.getElementById('op-sel').value=x.key;},300);}}).catch(e=>{err.textContent='No se pudo guardar: '+(e&&e.message?e.message:e);});
+}
+function cpeBorrarOp(){
+  const id=document.getElementById('op-sel').value; if(!id){cpeOpNueva=false;cpeFormOp(null);return;}
+  const o=cpeOps.find(x=>x.id===id); if(!confirm('¿Borrar la operación "'+(o&&o.nombre)+'"?'))return;
+  db.ref('cpe_operaciones/'+id).update({borrado:true,borradoTs:Date.now()});
+}
+// ── carta de este camión ──
+function cpeCargarCamiones(){
+  const sel=document.getElementById('cpe-camion'); if(!sel)return;
+  const l=(ultimoHistorialCamiones||[]).map((c,i)=>({c,i})).filter(x=>x.c&&!x.c.borrado).slice(-40).reverse();
+  sel.innerHTML='<option value="">— ninguno —</option>'+l.map(({c,i})=>'<option value="'+i+'">'+escH((c.patente||'?')+' · '+(c.fecha||'')+' · '+(c.producto||'')+' · '+fmt(Math.round(c.cargado||0))+' kg · '+(c.chofer||''))+'</option>').join('');
+}
+function cpeTraerCamion(){
+  const i=document.getElementById('cpe-camion').value; if(i==='')return;
+  const c=ultimoHistorialCamiones[Number(i)]; if(!c)return;
+  document.getElementById('cpe-chasis').value=(c.patente||'').toUpperCase();
+  document.getElementById('cpe-neto').value=Math.round(c.cargado||0); cpePesos('neto');
+  const nm=(c.chofer||'').toLowerCase().trim();
+  const ch=nm&&cpeLibreta.find(l=>l.tipo==='Chofer'&&((l.nombre||'').toLowerCase().includes(nm)||nm.includes((l.nombre||'').toLowerCase().split(' ')[0])));
+  if(ch){const e=document.getElementById('cpe-chofer');e.value=ch.cuit;cuitInput(e);}
+  if(c.carta)document.getElementById('cpe-turno').placeholder='TIM… (carta Monotolva: '+c.carta+')';
+}
+function cpePesos(cual){
+  const b=document.getElementById('cpe-bruto'), t=document.getElementById('cpe-tara'), n=document.getElementById('cpe-neto');
+  const B=parseFloat(b.value), T=parseFloat(t.value), N=parseFloat(n.value);
+  if(cual==='bruto'&&isFinite(B)&&isFinite(T))n.value=B-T;
+  else if(cual==='bruto'&&isFinite(B)&&isFinite(N))t.value=B-N;
+  else if(cual==='tara'&&isFinite(T)&&isFinite(B))n.value=B-T;
+  else if(cual==='tara'&&isFinite(T)&&isFinite(N))b.value=N+T;
+  else if(cual==='neto'&&isFinite(N)&&isFinite(T))b.value=N+T;
+  else if(cual==='neto'&&isFinite(N)&&isFinite(B))t.value=B-N;
+}
+function cpeLinea(lbl,cuit){
+  const d=String(cuit||'').replace(/\D/g,''); if(!d)return lbl+': —';
+  return lbl+': '+d+' - '+(cpeNombreDe(d)||'(no está en la libreta)');
+}
+function cpeArmarFicha(){
+  const err=document.getElementById('cpe-error'); err.textContent='';
+  const op=cpeOps.find(o=>o.id===document.getElementById('op-sel').value);
+  if(!op){err.textContent='Elegí arriba (paso 2) la operación que corresponde.';return;}
+  const g=id=>document.getElementById(id).value.trim();
+  const cu=id=>g(id).replace(/\D/g,'');
+  for(const id of ['cpe-transp','cpe-chofer']){const v=cu(id);if(v&&!cuitValido(v)){err.textContent='CUIT inválido en transportista o chofer.';return;}}
+  const km=g('cpe-km')||op.km||'', tar=g('cpe-tarifa')||op.tarifa||'';
+  const part=g('cpe-partida'); const pf=part?part.replace('T',' ').split(' ').map((x,i)=>i===0?x.split('-').reverse().join('/'):x).join(' '):'—';
+  const L=[];
+  L.push('CARTA DE PORTE ELECTRÓNICA AUTOMOTOR — datos para cargar');
+  L.push('Operación: '+(op.nombre||''));
+  L.push('');L.push('A - INTERVINIENTES');
+  L.push(cpeLinea('Titular carta de porte',op.titular));
+  L.push(cpeLinea('Rte. comercial venta primaria',op.remitente));
+  L.push(cpeLinea('Representante entregador',op.entregador));
+  L.push(cpeLinea('Destinatario',op.destinatario));
+  L.push(cpeLinea('Destino',op.destino));
+  L.push(cpeLinea('Empresa transportista',cu('cpe-transp')));
+  L.push(cpeLinea('Flete pagador',op.fletepag));
+  L.push(cpeLinea('Chofer',cu('cpe-chofer')));
+  L.push('');L.push('B - GRANO / ESPECIE');
+  L.push('Grano: '+(op.grano||'—')+' · Tipo: '+(op.tipo||'—')+' · Campaña: '+(op.campana||'—'));
+  L.push('Peso bruto: '+(g('cpe-bruto')||'—')+' kg · Tara: '+(g('cpe-tara')||'—')+' kg · Neto: '+(g('cpe-neto')||'—')+' kg');
+  L.push('');L.push('C - PROCEDENCIA');
+  L.push('Localidad: '+(op.loc||'—')+' · Provincia: '+(op.prov||'—')+' · Descripción: '+(op.tproc||'—'));
+  L.push('Latitud: '+(op.lat||'—')+' · Longitud: '+(op.lng||'—'));
+  L.push('');L.push('D - DESTINO');
+  L.push('Planta N°: '+(op.planta||'—')+' · Dirección: '+(op.dir||'—'));
+  L.push('Localidad: '+(op.dloc||'—')+' · Provincia: '+(op.dprov||'—'));
+  L.push('');L.push('E - TRANSPORTE');
+  L.push('Dominios: '+(g('cpe-chasis').toUpperCase()||'—')+(g('cpe-acop')?' - '+g('cpe-acop').toUpperCase():''));
+  L.push('Partida: '+pf+' · Kms: '+(km||'—')+' · Tarifa: '+(tar||'—'));
+  L.push('');L.push('G - DESCARGA');
+  L.push('N° de turno: '+(g('cpe-turno')||'—'));
+  const faltan=[]; if(!cu('cpe-transp'))faltan.push('transportista'); if(!cu('cpe-chofer'))faltan.push('chofer'); if(!g('cpe-chasis'))faltan.push('dominio'); if(!g('cpe-neto'))faltan.push('pesos');
+  if(faltan.length)err.textContent='Ojo, faltan: '+faltan.join(', ')+'.';
+  const pre=document.getElementById('cpe-ficha'); pre.textContent=L.join('\n'); pre.style.display='block';
+  document.getElementById('cpe-copiar').style.display='block';
+}
+function cpeCopiar(){
+  const t=document.getElementById('cpe-ficha').textContent;
+  const ok=()=>{const b=document.getElementById('cpe-copiar');b.textContent='¡Copiado!';setTimeout(()=>{b.innerHTML='<i class="ti ti-copy"></i> Copiar ficha';},1500);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok).catch(()=>{});}
+  else{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok();}catch(e){}ta.remove();}
+}
+
 // ── TABS ──────────────────────────────────────────────
 function cambiarTab(tab){
-  ['camiones','silobolsas','ensayos'].forEach(t=>{
+  ['camiones','silobolsas','ensayos','cpe'].forEach(t=>{
     document.getElementById('tab-'+t).classList.toggle('activo', t===tab);
     document.getElementById('panel-'+t).style.display = t===tab ? 'block' : 'none';
   });
