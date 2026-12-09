@@ -98,6 +98,14 @@ button.primary{background:var(--green);color:#fff;border-color:var(--green)}
 .login-title{font-size:18px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase}
 .login-sub{font-size:12px;color:var(--muted)}
 .login-error{min-height:16px;font-size:12px;color:#ff8079;font-weight:700}
+.cpe-form{font-size:12px;border:1px solid var(--border);border-radius:6px;background:var(--panel)}
+.cpe-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--border)}
+.cpe-sec{background:var(--panel-2);font-weight:800;text-align:center;padding:4px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);font-size:11px;letter-spacing:.4px}
+.cpe-form table{width:100%;border-collapse:collapse}
+.cpe-form td{padding:3px 10px;vertical-align:top}
+.cpe-form td.k{font-weight:700;width:42%;white-space:nowrap}
+.cpe-pie{padding:8px 10px;font-size:11px;border-top:1px solid var(--border)}
+@media print{#reporte-imprimir .cpe-form{border:1px solid #000;background:#fff;color:#000}#reporte-imprimir .cpe-sec{background:#ddd}#reporte-imprimir .cpe-form td.k{width:42%}}
 .cuit-n{font-size:11px;margin-top:3px;min-height:14px;color:var(--muted)}
 .cuit-n.ok{color:var(--green)}
 .cuit-n.mal{color:#e5534b}
@@ -379,6 +387,12 @@ setTimeout(function(){
         <div class="grid2" style="margin-bottom:8px"><div><label>Titular de la carta</label><input class="cuit" id="op-titular" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-titular-n"></div></div><div><label>Flete pagador</label><input class="cuit" id="op-fletepag" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-fletepag-n"></div></div></div>
         <div class="grid2" style="margin-bottom:8px"><div><label>Rte. comercial venta primaria</label><input class="cuit" id="op-remitente" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-remitente-n"></div></div><div><label>Representante entregador</label><input class="cuit" id="op-entregador" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-entregador-n"></div></div></div>
         <div class="grid2" style="margin-bottom:8px"><div><label>Destinatario</label><input class="cuit" id="op-destinatario" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-destinatario-n"></div></div><div><label>Destino (empresa)</label><input class="cuit" id="op-destino" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-destino-n"></div></div></div>
+        <details style="margin-bottom:8px"><summary style="font-size:12px;color:var(--muted);cursor:pointer">Otros intervinientes (si los usás)</summary>
+        <div class="grid2" style="margin-top:8px;margin-bottom:8px"><div><label>Remitente comercial productor</label><input class="cuit" id="op-remprod" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-remprod-n"></div></div><div><label>Rte. comercial venta secundaria</label><input class="cuit" id="op-rvs" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-rvs-n"></div></div></div>
+        <div class="grid2" style="margin-bottom:8px"><div><label>Rte. comercial venta secundaria 2</label><input class="cuit" id="op-rvs2" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-rvs2-n"></div></div><div><label>Mercado a término</label><input class="cuit" id="op-mat" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-mat-n"></div></div></div>
+        <div class="grid2" style="margin-bottom:8px"><div><label>Corredor venta primaria</label><input class="cuit" id="op-corp" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-corp-n"></div></div><div><label>Corredor venta secundaria</label><input class="cuit" id="op-cors" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-cors-n"></div></div></div>
+        <div class="grid2" style="margin-bottom:8px"><div><label>Representante recibidor</label><input class="cuit" id="op-recibidor" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-recibidor-n"></div></div><div><label>Intermediario de flete</label><input class="cuit" id="op-interm" list="dl-cuit" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="CUIT o nombre" oninput="cuitInput(this)"><div class="cuit-n" id="op-interm-n"></div></div></div>
+        </details>
         <div class="grid2" style="margin-bottom:8px">
           <div><label>Grano / especie</label><input id="op-grano" placeholder="Trigo"></div>
           <div><label>Tipo</label><input id="op-tipo" placeholder="Trigo Pan"></div>
@@ -432,19 +446,24 @@ setTimeout(function(){
         <div><label>Partida (fecha y hora)</label><input id="cpe-partida" type="datetime-local"></div>
         <div><label>N° de turno</label><input id="cpe-turno" placeholder="TIM…"></div>
       </div>
+      <div style="margin-bottom:8px"><label>Declaración de calidad</label><select id="cpe-calidad"><option>Conforme</option><option>Condicional</option></select></div>
       <div class="grid2" style="margin-bottom:8px">
         <div><label>Kms (si cambia)</label><input id="cpe-km" type="number" min="0"></div>
         <div><label>Tarifa (si cambia)</label><input id="cpe-tarifa" type="number" min="0" step="any"></div>
       </div>
       <button class="primary" style="width:100%" onclick="cpeArmarFicha()"><i class="ti ti-clipboard-check"></i> Armar ficha</button>
       <div id="cpe-error" style="font-size:12px;color:var(--red,#e5534b);margin-top:6px"></div>
-      <pre id="cpe-ficha" style="display:none;white-space:pre-wrap;font-size:12px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px;margin-top:10px"></pre>
-      <button id="cpe-copiar" onclick="cpeCopiar()" style="display:none;width:100%;margin-top:8px"><i class="ti ti-copy"></i> Copiar ficha</button>
+      <div id="cpe-ficha-html" style="display:none;margin-top:10px;overflow-x:auto"></div>
+      <pre id="cpe-ficha" style="display:none"></pre>
+      <div id="cpe-acciones" class="grid2" style="display:none;margin-top:8px">
+        <button id="cpe-copiar" onclick="cpeCopiar()"><i class="ti ti-copy"></i> Copiar ficha</button>
+        <button onclick="cpeImprimir()"><i class="ti ti-printer"></i> Imprimir / PDF</button>
+      </div>
     </div>
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12) + campaña editable (09/12) + silobolsas por campaña (09/12) + reporte sin hojas en blanco (09/12) + filtro y carga "a nombre de" otros (09/12) + nombres combinables (09/12) + Excel igual al PDF (09/12) + reparto Diego/Hernán (09/12) + carta de porte: libreta y ficha (09/12)
+    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12) + campaña editable (09/12) + silobolsas por campaña (09/12) + reporte sin hojas en blanco (09/12) + filtro y carga "a nombre de" otros (09/12) + nombres combinables (09/12) + Excel igual al PDF (09/12) + reparto Diego/Hernán (09/12) + carta de porte: libreta y ficha (09/12) con formato ARCA
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 </div>
@@ -1643,7 +1662,7 @@ function cpeBorrarLibreta(id){
   db.ref('cpe_libreta/'+id).update({borrado:true,borradoTs:Date.now()});
 }
 // ── operaciones ──
-const CPE_OP_CUITS=['titular','fletepag','remitente','entregador','destinatario','destino'];
+const CPE_OP_CUITS=['titular','fletepag','remitente','entregador','destinatario','destino','remprod','rvs','rvs2','mat','corp','cors','recibidor','interm'];
 const CPE_OP_TXT=['nombre','grano','tipo','campana','tproc','loc','prov','lat','lng','planta','dir','dloc','dprov','km','tarifa'];
 function cpeRenderOps(){
   const sel=document.getElementById('op-sel'); if(!sel)return;
@@ -1714,37 +1733,49 @@ function cpeArmarFicha(){
   const cu=id=>g(id).replace(/\D/g,'');
   for(const id of ['cpe-transp','cpe-chofer']){const v=cu(id);if(v&&!cuitValido(v)){err.textContent='CUIT inválido en transportista o chofer.';return;}}
   const km=g('cpe-km')||op.km||'', tar=g('cpe-tarifa')||op.tarifa||'';
-  const part=g('cpe-partida'); const pf=part?part.replace('T',' ').split(' ').map((x,i)=>i===0?x.split('-').reverse().join('/'):x).join(' '):'—';
-  const L=[];
-  L.push('CARTA DE PORTE ELECTRÓNICA AUTOMOTOR — datos para cargar');
-  L.push('Operación: '+(op.nombre||''));
-  L.push('');L.push('A - INTERVINIENTES');
-  L.push(cpeLinea('Titular carta de porte',op.titular));
-  L.push(cpeLinea('Rte. comercial venta primaria',op.remitente));
-  L.push(cpeLinea('Representante entregador',op.entregador));
-  L.push(cpeLinea('Destinatario',op.destinatario));
-  L.push(cpeLinea('Destino',op.destino));
-  L.push(cpeLinea('Empresa transportista',cu('cpe-transp')));
-  L.push(cpeLinea('Flete pagador',op.fletepag));
-  L.push(cpeLinea('Chofer',cu('cpe-chofer')));
-  L.push('');L.push('B - GRANO / ESPECIE');
-  L.push('Grano: '+(op.grano||'—')+' · Tipo: '+(op.tipo||'—')+' · Campaña: '+(op.campana||'—'));
-  L.push('Peso bruto: '+(g('cpe-bruto')||'—')+' kg · Tara: '+(g('cpe-tara')||'—')+' kg · Neto: '+(g('cpe-neto')||'—')+' kg');
-  L.push('');L.push('C - PROCEDENCIA');
-  L.push('Localidad: '+(op.loc||'—')+' · Provincia: '+(op.prov||'—')+' · Descripción: '+(op.tproc||'—'));
-  L.push('Latitud: '+(op.lat||'—')+' · Longitud: '+(op.lng||'—'));
-  L.push('');L.push('D - DESTINO');
-  L.push('Planta N°: '+(op.planta||'—')+' · Dirección: '+(op.dir||'—'));
-  L.push('Localidad: '+(op.dloc||'—')+' · Provincia: '+(op.dprov||'—'));
-  L.push('');L.push('E - TRANSPORTE');
-  L.push('Dominios: '+(g('cpe-chasis').toUpperCase()||'—')+(g('cpe-acop')?' - '+g('cpe-acop').toUpperCase():''));
-  L.push('Partida: '+pf+' · Kms: '+(km||'—')+' · Tarifa: '+(tar||'—'));
-  L.push('');L.push('G - DESCARGA');
-  L.push('N° de turno: '+(g('cpe-turno')||'—'));
+  const part=g('cpe-partida'); const pf=part?part.replace('T',' ').split(' ').map((x,i)=>i===0?x.split('-').reverse().join('/'):x).join(' '):'';
+  const P=c=>{const d=String(c||'').replace(/\D/g,'');return d?d+' - '+(cpeNombreDe(d)||'(no está en la libreta)'):'';};
+  const dom=(g('cpe-chasis').toUpperCase()+(g('cpe-acop')?' - '+g('cpe-acop').toUpperCase():''));
+  const cal=g('cpe-calidad')||'Conforme';
+  // Mismo orden y renglones que la carta de porte electrónica de ARCA
+  const secs=[
+   ['A - INTERVINIENTES',[
+     ['Titular Carta de Porte',P(op.titular)],['Remitente Comercial Productor',P(op.remprod)],['Rte. Comercial Venta Primaria',P(op.remitente)],
+     ['Rte. Comercial Venta secundaria',P(op.rvs)],['Rte. Comercial Venta secundaria 2',P(op.rvs2)],['Mercado a Término',P(op.mat)],
+     ['Corredor Venta Primaria',P(op.corp)],['Corredor Venta Secundaria',P(op.cors)],['Representante entregador',P(op.entregador)],
+     ['Representante recibidor',P(op.recibidor)],['Destinatario',P(op.destinatario)],['Destino',P(op.destino)],
+     ['Empresa Transportista',P(cu('cpe-transp'))],['Flete pagador',P(op.fletepag)],['Chofer',P(cu('cpe-chofer'))],['Intermediario de flete',P(op.interm)]]],
+   ['B - GRANO / ESPECIE',[
+     ['Grano / especie',op.grano||''],['Tipo',op.tipo||''],['Campaña',op.campana||''],['Declaración de calidad',cal],
+     ['Peso Bruto (kg)',g('cpe-bruto')],['Peso Tara (kg)',g('cpe-tara')],['Peso Neto (kg)',g('cpe-neto')]]],
+   ['C - PROCEDENCIA',[
+     ['Es un campo','Sí'],['Localidad',op.loc||''],['Provincia',op.prov||''],['Latitud',op.lat||''],['Longitud',op.lng||''],['Descripción',op.tproc||''],['RENSPA','']]],
+   ['D - DESTINO DE LA MERCADERÍA',[
+     ['Es un campo','No'],['N° Planta',op.planta||''],['Dirección',op.dir||''],['Localidad',op.dloc||''],['Provincia',op.dprov||'']]],
+   ['E - DATOS DEL TRANSPORTE',[
+     ['Dominios',dom],['Partida',pf],['Kms. a recorrer',String(km)],['Tarifa',String(tar)]]],
+   ['F - CONTINGENCIAS',[['Contingencia',''],['Desactivación','']]],
+   ['G - DESCARGA',[
+     ['Fecha Arribo',''],['Fecha Descarga',''],['N° Turno',g('cpe-turno')],['Peso Bruto (kg)',''],['Peso Tara (kg)',''],['Peso Neto (kg)',''],['Localidad',op.dloc||''],['Provincia',op.dprov||'']]]
+  ];
+  // texto (para copiar / pegar) — mismo orden, con los renglones vacíos
+  const T=['CARTA DE PORTE ELECTRÓNICA — AUTOMOTOR','Operación: '+(op.nombre||''),''];
+  secs.forEach(([t,rows])=>{T.push(t);rows.forEach(([k,v])=>T.push(k+': '+(v||'')));T.push('');});
+  T.push('Declaro bajo juramento que la presente carga no ha sido tratada con ningún plaguicida fumigante durante su carga o en camión o vagón no autorizado dicho tratamiento durante su tránsito hasta su destino: Sí');
+  document.getElementById('cpe-ficha').textContent=T.join('\n');
+  // réplica visual
+  const html='<div class="cpe-form"><div class="cpe-head"><b>Carta de Porte Electrónica — Automotor</b><span>CTG: (lo asigna ARCA) · N° CPE: (lo asigna ARCA)</span></div>'+
+    secs.map(([t,rows])=>'<div class="cpe-sec">'+escH(t)+'</div><table>'+rows.map(([k,v])=>'<tr><td class="k">'+escH(k)+':</td><td>'+escH(v||'')+'</td></tr>').join('')+'</table>').join('')+
+    '<div class="cpe-pie">Declaro bajo juramento que la presente carga no ha sido tratada con ningún plaguicida fumigante durante su carga o en camión o vagón no autorizado dicho tratamiento durante su tránsito hasta su destino: <b>Sí</b></div></div>';
   const faltan=[]; if(!cu('cpe-transp'))faltan.push('transportista'); if(!cu('cpe-chofer'))faltan.push('chofer'); if(!g('cpe-chasis'))faltan.push('dominio'); if(!g('cpe-neto'))faltan.push('pesos');
   if(faltan.length)err.textContent='Ojo, faltan: '+faltan.join(', ')+'.';
-  const pre=document.getElementById('cpe-ficha'); pre.textContent=L.join('\n'); pre.style.display='block';
-  document.getElementById('cpe-copiar').style.display='block';
+  const h=document.getElementById('cpe-ficha-html'); h.innerHTML=html; h.style.display='block';
+  document.getElementById('cpe-acciones').style.display='grid';
+}
+function cpeImprimir(){
+  const h=document.getElementById('cpe-ficha-html'); if(!h||!h.innerHTML)return;
+  document.getElementById('reporte-imprimir').innerHTML='<div class="cpe-form">'+h.querySelector('.cpe-form').innerHTML+'</div>';
+  setTimeout(()=>window.print(),150);
 }
 function cpeCopiar(){
   const t=document.getElementById('cpe-ficha').textContent;
