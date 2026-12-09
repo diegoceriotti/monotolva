@@ -342,7 +342,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12) + campaña editable (09/12) + silobolsas por campaña (09/12) + reporte sin hojas en blanco (09/12) + filtro y carga "a nombre de" otros (09/12) + nombres combinables (09/12) + Excel del reporte (09/12)
+    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12) + campaña editable (09/12) + silobolsas por campaña (09/12) + reporte sin hojas en blanco (09/12) + filtro y carga "a nombre de" otros (09/12) + nombres combinables (09/12) + Excel igual al PDF (09/12)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 </div>
@@ -859,42 +859,60 @@ function silosAgrupados(sl){
   return grupos;
 }
 function generarExcel(){
+  // Misma información y orden que el reporte PDF, en una sola hoja.
   const conIdx=obtenerCamionesFiltrados(ultimoHistorialCamiones);
-  const agrupar=document.getElementById('agrupar-comprador')&&document.getElementById('agrupar-comprador').checked;
+  if(!conIdx.length){alert('No hay camiones que coincidan con el filtro actual para incluir en el reporte.');return;}
   let ord=conIdx.slice().reverse();
+  const agrupar=document.getElementById('agrupar-comprador')&&document.getElementById('agrupar-comprador').checked;
   if(agrupar)ord=ord.slice().sort((a,b)=>(a.c.comprador||'Sin comprador').localeCompare(b.c.comprador||'Sin comprador'));
-  const sl=silosDelLote(), al=ajustesDelLote();
-  if(!ord.length&&!sl.length&&!al.length){alert('No hay camiones ni silobolsas que coincidan con el filtro actual.');return;}
   const filtros=textoFiltros(agrupar);
-  const kc=ord.reduce((t,{c})=>t+kgFiltro(c),0), ks=sl.reduce((t,x)=>t+x.kg,0), ka=al.reduce((t,a)=>t+(a.kg||0),0), tot=kc+ks+ka, has=valorHas();
-  const H=t=>({v:t,b:true});
-  const hojas=[];
-  // Resumen
-  const res=[[H('Monotolva — Reporte')],['Generado',new Date().toLocaleString('es-AR')],['Filtros',filtros.length?filtros.join(' · '):'Sin filtros (todo)'],[],
-    [H('Concepto'),H('Kg')],['Camiones ('+ord.length+')',{v:Math.round(kc)}]];
-  if(sl.length)res.push(['Silobolsas ('+silosAgrupados(sl).length+')',{v:Math.round(ks)}]);
-  if(al.length)res.push(['Ajustes manuales',{v:Math.round(ka)}]);
-  res.push([H(filtroLote?'TOTAL DEL LOTE':'TOTAL'),{v:Math.round(tot),b:true}]);
-  if(has>0){res.push([],['Superficie (ha)',{v:has,d:true}],[H('Rinde (kg/ha)'),{v:Math.round(tot/has),b:true}],['Rinde (tn/ha)',{v:Math.round(tot/has)/1000,d:true}]);}
-  hojas.push({nombre:'Resumen',filas:res,anchos:[26,60]});
-  // Camiones
-  const cam=[[H('Patente'),H('Fecha'),H('Chofer'),H('Producto'),H('Destino'),H('Carta'),H('Comprador'),H('Lote'),H('A nombre de'),H('Campaña'),H('Cargado (kg)'),H('Total del camión (kg)')]];
-  ord.forEach(({c})=>cam.push([c.patente||'',c.fecha||'',c.chofer||'',c.producto||'',c.destino||'',c.carta||'',c.comprador||'',c.lote||'',c.nombreDe||'',campDeReg(c,c.fecha),{v:Math.round(kgFiltro(c))},{v:Math.round(c.cargado||0)}]));
-  cam.push([H('TOTAL'),'','','','','','','','','',{v:Math.round(kc),b:true}]);
-  hojas.push({nombre:'Camiones',filas:cam,anchos:[11,12,16,10,14,14,18,16,14,10,14,18]});
+  const H=t=>({v:t,b:true}), R=n=>({v:Math.round(n)}), RB=n=>({v:Math.round(n),b:true});
+  const f=[];
+  f.push([H('Monotolva — Reporte de camiones')]);
+  f.push(['Generado: '+new Date().toLocaleString('es-AR')]);
+  f.push([filtros.length?'Filtros aplicados: '+filtros.join(' · '):'Sin filtros aplicados (todos los camiones)']);
+  f.push(['Cantidad de camiones incluidos: '+ord.length]);
+  if(filtroLote)f.push(['Con el filtro de lote se suman solo las descargas de ese lote (no el total del camión).']);
+  f.push([]);
+  f.push(['Patente','Fecha','Chofer','Producto','Destino','Carta','Comprador','Lote','A nombre de','Cargado (kg)'].map(H));
+  let total=0, grupo=null, sub=0;
+  const cierra=()=>{if(agrupar&&grupo!==null)f.push(['','','','','','','','','Total '+grupo+' (kg)',RB(sub)]);};
+  ord.forEach(({c})=>{
+    const kg=kgFiltro(c); total+=kg;
+    if(agrupar){
+      const cl=c.comprador||'Sin comprador';
+      if(cl!==grupo){cierra();grupo=cl;sub=0;f.push([H(cl)]);}
+      sub+=kg;
+    }
+    f.push([c.patente||'—',c.fecha||'—',c.chofer||'—',c.producto||'—',c.destino||'—',c.carta||'—',c.comprador||'—',c.lote||'—',c.nombreDe||'—',R(kg)]);
+    if(filtroLote&&kg!==(c.cargado||0))f[f.length-1].push('(de '+fmt(Math.round(c.cargado||0))+' kg)');
+  });
+  cierra();
+  const sl=silosDelLote(), ks=sl.reduce((t,x)=>t+x.kg,0), al=ajustesDelLote(), ka=al.reduce((t,a)=>t+(a.kg||0),0), tot=total+ks+ka, has=valorHas();
+  f.push([]);
+  f.push([H('Total cargado'+((filtroLote&&(sl.length||al.length))?' en camiones':'')+' (kg)'),'','','','','','','','',RB(total)]);
   if(sl.length){
-    const sb=[[H('Silobolsa'),H('Fecha'),H('Lote'),H('Producto'),H('Kg')]];
-    silosAgrupados(sl).forEach(g=>sb.push([g.sb.numero||'',g.fechas.length>1?g.fechas[0]+' a '+g.fechas[g.fechas.length-1]:(g.fechas[0]||''),g.lotes.join(', '),g.sb.producto||'',{v:Math.round(g.kg)}]));
-    sb.push([H('TOTAL'),'','','',{v:Math.round(ks),b:true}]);
-    hojas.push({nombre:'Silobolsas',filas:sb,anchos:[12,24,20,12,12]});
+    f.push([]);
+    f.push(['Silobolsa','Fecha','Lote','Producto','Kg'].map(H));
+    silosAgrupados(sl).forEach(g=>f.push([g.sb.numero||'—',g.fechas.length?(g.fechas.length>1?g.fechas[0]+' a '+g.fechas[g.fechas.length-1]:g.fechas[0]):'-',g.lotes.join(', '),g.sb.producto||'-',R(g.kg)]));
+    f.push([H('Total silobolsas'+(filtroLote?' del lote':'')+' (kg)'),'','','',RB(ks)]);
   }
   if(al.length){
-    const aj=[[H('Detalle'),H('Fecha'),H('Lote'),H('Producto'),H('Kg')]];
-    al.forEach(a=>aj.push([a.nota||'',fechaAjLinda(a.fecha),a.lote||'',a.producto||'',{v:Math.round(a.kg||0)}]));
-    aj.push([H('TOTAL'),'','','',{v:Math.round(ka),b:true}]);
-    hojas.push({nombre:'Ajustes',filas:aj,anchos:[26,12,20,12,12]});
+    f.push([]);
+    f.push(['Ajuste manual','Fecha','Lote','Producto','Kg'].map(H));
+    al.forEach(a=>f.push([a.nota||'sin detalle',fechaAjLinda(a.fecha),a.lote||'',a.producto||'-',R(a.kg||0)]));
+    f.push([H('Total ajustes manuales (kg)'),'','','',RB(ka)]);
   }
-  const blob=xlsxLibro(hojas);
+  if(sl.length||al.length){
+    f.push([]);
+    f.push([H((filtroLote?'TOTAL DEL LOTE':'TOTAL')+' (camiones'+(sl.length?' + silobolsas':'')+(al.length?' + ajustes':'')+') (kg)'),'','','','','','','','',RB(tot)]);
+  }
+  if(has>0){
+    f.push([]);
+    f.push([H('Superficie'+(filtroLote?' del lote "'+filtroLote+'"':'')+' (ha)'),'','','','','','','','',{v:has,d:true}]);
+    f.push([H('Rinde'),'','','','','','','','',textoRinde(tot,has)]);
+  }
+  const blob=xlsxLibro([{nombre:'Reporte',filas:f,anchos:[16,12,18,12,14,14,18,16,16,14,16]}]);
   const d=new Date(), nombre='Monotolva_reporte_'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.xlsx';
   const url=URL.createObjectURL(blob), a=document.createElement('a');
   a.href=url;a.download=nombre;document.body.appendChild(a);a.click();a.remove();
