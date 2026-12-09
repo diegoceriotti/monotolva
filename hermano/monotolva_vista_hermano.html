@@ -193,6 +193,10 @@ setTimeout(function(){
         <label>Campaña (julio a junio)</label>
         <select id="filtro-camp" onchange="aplicarFiltrosCamiones()"></select>
       </div>
+      <div style="margin-bottom:8px">
+        <label>A nombre de</label>
+        <select id="filtro-nombre" onchange="aplicarFiltrosCamiones()"></select>
+      </div>
       <div class="grid2" style="margin-bottom:8px">
         <div><label>Lote</label><input id="filtro-lote" placeholder="Ej: Lote 12" oninput="aplicarFiltrosCamiones()"></div>
         <div><label>Comprador</label><input id="filtro-comprador" placeholder="Ej: Roagro" oninput="aplicarFiltrosCamiones()"></div>
@@ -271,7 +275,7 @@ setTimeout(function(){
         <div><label>Cupo (carta de porte)</label><input id="edit-c-cupo" type="number" min="100" step="100"></div>
       </div>
       <div class="grid2" style="margin-bottom:10px">
-        <div><label>A nombre de</label><select id="edit-c-nombrede"><option>Diego</option><option>Hernán</option></select></div>
+        <div><label>A nombre de</label><select id="edit-c-nombrede" onchange="nombreDeCambio('edit-c-nombrede')"><option>Diego</option><option>Hernán</option><option value="__otro__">Otro…</option></select><input id="edit-c-nombrede-otro" placeholder="Escribí el nombre" style="display:none;margin-top:6px"></div>
       </div>
       <div class="grid2" style="margin-bottom:10px">
         <div><label>Campaña</label><select id="edit-c-camp"></select></div>
@@ -337,7 +341,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12) + campaña editable (09/12) + silobolsas por campaña (09/12) + reporte sin hojas en blanco (09/12)
+    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12) + campaña editable (09/12) + silobolsas por campaña (09/12) + reporte sin hojas en blanco (09/12) + filtro y carga "a nombre de" otros (09/12)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 </div>
@@ -376,9 +380,39 @@ const DEST_COLOR={
   'Otro':   {bg:'#2a2a2a',txt:'#c9c9c9'}
 };
 const NOMBRES_DE=['Diego','Hernán'];
+// "A nombre de": Diego, Hernán u "Otro" (se escribe el nombre a mano, ej. cuando se trilla afuera).
+function escNom(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function nombreDeLeer(selId){
+  const s=document.getElementById(selId);
+  if(s.value==='__otro__'){return (document.getElementById(selId+'-otro').value||'').trim()||'Otro';}
+  return s.value;
+}
+function nombreDeSet(selId,val){
+  const s=document.getElementById(selId), t=document.getElementById(selId+'-otro');
+  if(!val||NOMBRES_DE.includes(val)){s.value=val||'Diego';t.style.display='none';t.value='';}
+  else{s.value='__otro__';t.style.display='block';t.value=val;}
+}
+function nombreCoincide(n){
+  if(!filtroNombre)return true;
+  if(filtroNombre==='__otros__')return !!n&&!NOMBRES_DE.includes(n);
+  return n===filtroNombre;
+}
+function refrescarNombreOpts(){
+  const sel=document.getElementById('filtro-nombre');if(!sel)return;
+  const otros=new Set();
+  (ultimoHistorialCamiones||[]).forEach(c=>{if(c&&c.nombreDe&&!NOMBRES_DE.includes(c.nombreDe))otros.add(c.nombreDe);});
+  sel.innerHTML='<option value="">Todos</option>'+NOMBRES_DE.map(n=>'<option value="'+escNom(n)+'">'+escNom(n)+'</option>').join('')+'<option value="__otros__">Otros (todos los demás)</option>'+[...otros].sort().map(n=>'<option value="'+escNom(n)+'">&nbsp;&nbsp;↳ '+escNom(n)+'</option>').join('');
+  sel.value=filtroNombre;
+}
+function nombreDeCambio(selId){
+  const s=document.getElementById(selId), t=document.getElementById(selId+'-otro');
+  t.style.display=(s.value==='__otro__')?'block':'none';
+  if(s.value==='__otro__')t.focus();
+}
 const NOMBRE_COLOR={
   'Diego': {bg:'#3a2f10',txt:'#e0b84d'},
-  'Hernán':{bg:'#132c33',txt:'#6fc2d6'}
+  'Hernán':{bg:'#132c33',txt:'#6fc2d6'},
+  'Otros': {bg:'#2a2a2a',txt:'#c9c9c9'}
 };
 
 // Las escuchas de la nube arrancan recién cuando hay una sesión iniciada (una sola vez).
@@ -435,7 +469,7 @@ db.ref('vivo').on('value', snap=>{
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
         <div>
           <div style="font-weight:800;font-size:16px">${e.patente||'—'}</div>
-          <div style="font-size:12px;color:var(--muted)">${e.chofer||'—'}${e.nombreDe?' · A nombre de '+e.nombreDe:''}</div>
+          <div style="font-size:12px;color:var(--muted)">${e.chofer||'—'}${e.nombreDe?' · A nombre de '+escNom(e.nombreDe):''}</div>
         </div>
         <div style="text-align:right">
           <div style="font-size:12px;color:var(--muted)">Carta N° ${e.carta||'—'}</div>
@@ -540,8 +574,9 @@ function renderTotales(camiones, ensayos){
     </div>`).join('') : '<div class="vacio" style="padding:6px 0">Sin datos aún...</div>';
 
   const totNombre={};NOMBRES_DE.forEach(n=>totNombre[n]=0);
-  camiones.forEach(c=>{if(c.nombreDe && totNombre[c.nombreDe]!==undefined)totNombre[c.nombreDe]+=(c.cargado||0);});
-  const activosNombre=NOMBRES_DE.filter(n=>totNombre[n]>0);
+  totNombre['Otros']=0;
+  camiones.forEach(c=>{if(!c.nombreDe)return;const k=totNombre[c.nombreDe]!==undefined?c.nombreDe:'Otros';totNombre[k]+=(c.cargado||0);});
+  const activosNombre=[...NOMBRES_DE,'Otros'].filter(n=>totNombre[n]>0);
   document.getElementById('tot-subtotales-nombre').innerHTML = activosNombre.length ? activosNombre.map(k=>`
     <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;margin-bottom:5px;background:${NOMBRE_COLOR[k].bg}">
       <span style="font-size:12px;font-weight:700;color:${NOMBRE_COLOR[k].txt};text-transform:uppercase;letter-spacing:0.3px">${k}</span>
@@ -611,6 +646,7 @@ function refrescarCampOpts(){
   sel.innerHTML='<option value="">Todas las campañas</option>'+l.map(k=>'<option value="'+k+'"'+(k===filtroCamp?' selected':'')+'>'+k+(k===campDeHoy()?' (actual)':'')+'</option>').join('');
   sel.value=filtroCamp;
 }
+let filtroNombre='';
 let filtroFecha='', filtroDestino='', filtroCarta='', filtroChofer='', filtroLote='', filtroComprador='', filtroProducto='';
 
 function aplicarFiltrosCamiones(){
@@ -621,6 +657,7 @@ function aplicarFiltrosCamiones(){
   filtroLote=document.getElementById('filtro-lote').value.trim().toLowerCase();
   filtroComprador=document.getElementById('filtro-comprador').value.trim().toLowerCase();
   filtroProducto=document.getElementById('filtro-producto').value;
+  filtroNombre=document.getElementById('filtro-nombre').value;
   filtroCamp=document.getElementById('filtro-camp').value;
   try{localStorage.setItem('monotolva_camp_filtro',filtroCamp);}catch(e){}
   cargarHasDelLote();
@@ -733,6 +770,7 @@ function limpiarFiltrosCamiones(){
   document.getElementById('filtro-lote').value='';
   document.getElementById('filtro-comprador').value='';
   document.getElementById('filtro-producto').value='';
+  document.getElementById('filtro-nombre').value='';filtroNombre='';
   document.getElementById('agrupar-comprador').checked=false;
   document.getElementById('filtro-has').value='';
   document.getElementById('incluir-silos').checked=false;
@@ -761,6 +799,7 @@ function generarReporte(){
   if(filtroLote)filtrosAplicados.push('Lote contiene: "'+filtroLote+'"');
   if(filtroComprador)filtrosAplicados.push('Comprador contiene: "'+filtroComprador+'"');
   if(filtroProducto)filtrosAplicados.push('Producto: '+filtroProducto);
+  if(filtroNombre)filtrosAplicados.push('A nombre de: '+(filtroNombre==='__otros__'?'Otros':filtroNombre));
   if(agrupar)filtrosAplicados.push('Agrupado por comprador');
   if(!filtroLote&&document.getElementById('incluir-silos').checked)filtrosAplicados.push('Incluye silobolsas'+(filtroCamp?' de la campaña '+filtroCamp:''));
 
@@ -791,7 +830,7 @@ function generarReporte(){
       <td>${c.carta||'—'}</td>
       <td>${c.comprador||'—'}</td>
       <td>${c.lote||'—'}</td>
-      <td>${c.nombreDe||'—'}</td>
+      <td>${escNom(c.nombreDe)||'—'}</td>
       <td style="text-align:right">${fmt(Math.round(kgFiltro(c)))}${filtroLote&&kgFiltro(c)!==(c.cargado||0)?' <span style="font-size:10px;color:#555">(de '+fmt(Math.round(c.cargado||0))+')</span>':''}</td>
     </tr>`);
   });
@@ -872,6 +911,7 @@ function obtenerCamionesFiltrados(lista){
   if(filtroLote)conIdx=conIdx.filter(({c})=>loteCoincide(c.lote)||(c.descargas||[]).some(d=>loteCoincide(d.lote)));
   if(filtroComprador)conIdx=conIdx.filter(({c})=>(c.comprador||'').toLowerCase().includes(filtroComprador));
   if(filtroProducto)conIdx=conIdx.filter(({c})=>c.producto===filtroProducto);
+  if(filtroNombre)conIdx=conIdx.filter(({c})=>nombreCoincide(c.nombreDe));
   return conIdx;
 }
 
@@ -893,7 +933,7 @@ function renderFilaCamion(c, idx, idDetalle){
         <button class="edit-btn" onclick="event.stopPropagation();abrirEdicionCamion(${idx})" title="Editar"><i class="ti ti-pencil"></i></button>
       </span>
     </div>
-    <div style="font-size:12px;color:var(--muted)">${c.producto||'—'} · ${c.fecha||'—'} · cupo ${fmt(c.cupo||0)} kg · Carta ${c.carta||'—'}${c.nombreDe?' · '+c.nombreDe:''}</div>
+    <div style="font-size:12px;color:var(--muted)">${c.producto||'—'} · ${c.fecha||'—'} · cupo ${fmt(c.cupo||0)} kg · Carta ${c.carta||'—'}${c.nombreDe?' · '+escNom(c.nombreDe):''}</div>
     <div id="${idDetalle}" style="display:none;margin-top:6px;padding-top:8px;border-top:1px solid var(--border)" onclick="event.stopPropagation()">
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px;line-height:1.6">
         <b style="color:var(--text)">Chofer:</b> ${c.chofer||'—'}<br>
@@ -913,6 +953,7 @@ function renderFilaCamion(c, idx, idDetalle){
 function renderCamiones(lista){
   const cont=document.getElementById('lista-camiones');
   ultimoHistorialCamiones=lista;
+  refrescarNombreOpts();
   refrescarCampOpts();
   if(!lista.length){cont.innerHTML='<div class="vacio">Sin datos todavía...</div>';return;}
   const conIdx=obtenerCamionesFiltrados(lista);
@@ -998,7 +1039,7 @@ function abrirEdicionCamion(idx){
   document.getElementById('edit-c-destino').value=c.destino||'Acopio';
   document.getElementById('edit-c-lote').value=c.lote||'';
   document.getElementById('edit-c-cupo').value=c.cupo||'';
-  document.getElementById('edit-c-nombrede').value=c.nombreDe||'Diego';
+  nombreDeSet('edit-c-nombrede',c.nombreDe||'Diego');
   document.getElementById('edit-c-comprador').value=c.comprador||'';
   document.getElementById('edit-c-observaciones').value=c.observaciones||'';
   llenarSelCamp('edit-c-camp',c.camp||'');
@@ -1067,7 +1108,7 @@ function guardarEdicionCamion(){
     producto: document.getElementById('edit-c-producto').value,
     destino: document.getElementById('edit-c-destino').value,
     lote: document.getElementById('edit-c-lote').value,
-    nombreDe: document.getElementById('edit-c-nombrede').value,
+    nombreDe: nombreDeLeer('edit-c-nombrede'),
     comprador: document.getElementById('edit-c-comprador').value||'—',
     observaciones: document.getElementById('edit-c-observaciones').value||'',
     camp: document.getElementById('edit-c-camp').value||null,

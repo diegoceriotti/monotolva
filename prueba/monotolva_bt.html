@@ -230,9 +230,10 @@ setTimeout(function(){
           <div><label>Kg a cargar (cupo total)</label><input id="kg-cupo" type="number" placeholder="Ej: 28000" min="100" step="100"></div>
           <div>
             <label>A nombre de</label>
-            <select id="nombre-de">
-              <option>Diego</option><option>Hernán</option>
+            <select id="nombre-de" onchange="nombreDeCambio('nombre-de')">
+              <option>Diego</option><option>Hernán</option><option value="__otro__">Otro…</option>
             </select>
+            <input id="nombre-de-otro" placeholder="Escribí el nombre" style="display:none;margin-top:6px">
           </div>
         </div>
         <div class="grid2" style="margin-top:10px">
@@ -295,9 +296,10 @@ setTimeout(function(){
           <div class="grid2" style="margin-bottom:10px">
             <div>
               <label>A nombre de</label>
-              <select id="edit-nombre-de">
-                <option>Diego</option><option>Hernán</option>
-              </select>
+              <select id="edit-nombre-de" onchange="nombreDeCambio('edit-nombre-de')">
+              <option>Diego</option><option>Hernán</option><option value="__otro__">Otro…</option>
+            </select>
+            <input id="edit-nombre-de-otro" placeholder="Escribí el nombre" style="display:none;margin-top:6px">
             </div>
           </div>
           <div class="grid2" style="margin-bottom:10px">
@@ -703,9 +705,10 @@ setTimeout(function(){
         <div class="grid2" style="margin-bottom:10px">
           <div>
             <label>A nombre de</label>
-            <select id="edit2-nombre-de">
-              <option>Diego</option><option>Hernán</option>
+            <select id="edit2-nombre-de" onchange="nombreDeCambio('edit2-nombre-de')">
+              <option>Diego</option><option>Hernán</option><option value="__otro__">Otro…</option>
             </select>
+            <input id="edit2-nombre-de-otro" placeholder="Escribí el nombre" style="display:none;margin-top:6px">
           </div>
         </div>
         <div class="grid2" style="margin-bottom:10px">
@@ -770,7 +773,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-10 · lotes v7h + editar pesadas y ensayos (25/11) + lote por descarga (26/11) (PRUEBA)
+    Monotolva — versión 2026-10-10 · lotes v7h + editar pesadas y ensayos (25/11) + lote por descarga (26/11) + a nombre de otros (09/12) (PRUEBA)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 
@@ -959,9 +962,27 @@ const DEST_COLOR={
   'Otro':      {bg:'#2a2a2a',txt:'#c9c9c9'}
 };
 const NOMBRES_DE=['Diego','Hernán'];
+// "A nombre de": Diego, Hernán u "Otro" (se escribe el nombre a mano, ej. cuando se trilla afuera).
+function escNom(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function nombreDeLeer(selId){
+  const s=document.getElementById(selId);
+  if(s.value==='__otro__'){return (document.getElementById(selId+'-otro').value||'').trim()||'Otro';}
+  return s.value;
+}
+function nombreDeSet(selId,val){
+  const s=document.getElementById(selId), t=document.getElementById(selId+'-otro');
+  if(!val||NOMBRES_DE.includes(val)){s.value=val||'Diego';t.style.display='none';t.value='';}
+  else{s.value='__otro__';t.style.display='block';t.value=val;}
+}
+function nombreDeCambio(selId){
+  const s=document.getElementById(selId), t=document.getElementById(selId+'-otro');
+  t.style.display=(s.value==='__otro__')?'block':'none';
+  if(s.value==='__otro__')t.focus();
+}
 const NOMBRE_COLOR={
   'Diego': {bg:'#3a2f10',txt:'#e0b84d'},
-  'Hernán':{bg:'#132c33',txt:'#6fc2d6'}
+  'Hernán':{bg:'#132c33',txt:'#6fc2d6'},
+  'Otros': {bg:'#2a2a2a',txt:'#c9c9c9'}
 };
 
 document.getElementById('fecha').valueAsDate=new Date();
@@ -2014,7 +2035,7 @@ function abrirEdicionCamionCerrado(idx){
   document.getElementById('edit2-destino').value=c.destino||'Acopio';
   document.getElementById('edit2-lote').value=c.lote||'';
   document.getElementById('edit2-kg-cupo').value=c.cupo||'';
-  document.getElementById('edit2-nombre-de').value=c.nombreDe||'Diego';
+  nombreDeSet('edit2-nombre-de',c.nombreDe||'Diego');
   document.getElementById('edit2-comprador').value=c.comprador||'';
   document.getElementById('edit2-observaciones').value=c.observaciones||'';
   document.getElementById('panel-editar-cerrado').style.display='block';
@@ -2041,7 +2062,7 @@ function guardarEdicionCamionCerrado(){
   c.lote=document.getElementById('edit2-lote').value;
   const cupoNuevo=parseFloat(document.getElementById('edit2-kg-cupo').value);
   if(cupoNuevo && cupoNuevo>=100) c.cupo=cupoNuevo;
-  c.nombreDe=document.getElementById('edit2-nombre-de').value;
+  c.nombreDe=nombreDeLeer('edit2-nombre-de');
   c.comprador=document.getElementById('edit2-comprador').value||'—';
   c.observaciones=document.getElementById('edit2-observaciones').value||'';
   c.ultimaEdicion=Date.now();
@@ -2223,8 +2244,9 @@ function renderResumenDia(){
     </div>`).join('') : '<div style="font-size:13px;color:var(--muted)">Sin datos aún...</div>';
 
   const totNombre={};NOMBRES_DE.forEach(n=>totNombre[n]=0);
-  cargasV.forEach(c=>{if(c.nombreDe && totNombre[c.nombreDe]!==undefined)totNombre[c.nombreDe]+=c.cargado;});
-  const activosNombre=NOMBRES_DE.filter(n=>totNombre[n]>0);
+  totNombre['Otros']=0;
+  cargasV.forEach(c=>{if(!c.nombreDe)return;const k=totNombre[c.nombreDe]!==undefined?c.nombreDe:'Otros';totNombre[k]+=c.cargado;});
+  const activosNombre=[...NOMBRES_DE,'Otros'].filter(n=>totNombre[n]>0);
   document.getElementById('r-subtotales-nombre').innerHTML = activosNombre.length ? activosNombre.map(k=>`
     <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;margin-bottom:5px;background:${NOMBRE_COLOR[k].bg}">
       <span style="font-size:12px;font-weight:700;color:${NOMBRE_COLOR[k].txt};text-transform:uppercase;letter-spacing:0.3px">${k}</span>
@@ -2242,12 +2264,12 @@ function renderResumenDia(){
           <span style="font-weight:700">${fmt(Math.round(d.kg))} kg</span>
         </div>`).join('');
       const nDesc=(c.descargas||[]).length;
-      const nc=c.nombreDe && NOMBRE_COLOR[c.nombreDe] ? NOMBRE_COLOR[c.nombreDe] : null;
+      const nc=c.nombreDe ? (NOMBRE_COLOR[c.nombreDe]||NOMBRE_COLOR['Otros']) : null;
       return `<div class="ensayo-hist-item">
         <div class="ensayo-hist-desc" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
           <span>${c.patente} — ${c.producto} → ${c.destino||''} <span style="color:var(--muted);font-weight:500">(${c.empresa})</span></span>
           <span style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-            ${nc?`<span style="font-size:10px;font-weight:800;color:${nc.txt};background:${nc.bg};padding:3px 8px;border-radius:6px;text-transform:uppercase;letter-spacing:0.3px">${c.nombreDe}</span>`:''}
+            ${nc?`<span style="font-size:10px;font-weight:800;color:${nc.txt};background:${nc.bg};padding:3px 8px;border-radius:6px;text-transform:uppercase;letter-spacing:0.3px">${escNom(c.nombreDe)}</span>`:''}
             <button onclick="abrirEdicionCamionCerrado(${idx})" title="Editar" style="width:auto;padding:4px 7px;font-size:12px;background:transparent;border:1px solid var(--border)"><i class="ti ti-pencil"></i></button>
           </span>
         </div>
@@ -2485,7 +2507,7 @@ function toggleEditarCamion(){
     document.getElementById('edit-destino').value=estado.destino||'Acopio';
     document.getElementById('edit-lote').value=estado.lote||'';
     document.getElementById('edit-kg-cupo').value=estado.cupo||'';
-    document.getElementById('edit-nombre-de').value=estado.nombreDe||'Diego';
+    nombreDeSet('edit-nombre-de',estado.nombreDe||'Diego');
     document.getElementById('edit-comprador').value=estado.comprador||'';
     document.getElementById('edit-observaciones').value=estado.observaciones||'';
   }
@@ -2506,7 +2528,7 @@ function guardarEdicionCamion(){
   estado.destino=document.getElementById('edit-destino').value;
   estado.lote=document.getElementById('edit-lote').value;
   estado.cupo=cupoNuevo;
-  estado.nombreDe=document.getElementById('edit-nombre-de').value;
+  estado.nombreDe=nombreDeLeer('edit-nombre-de');
   estado.comprador=document.getElementById('edit-comprador').value||'—';
   estado.observaciones=document.getElementById('edit-observaciones').value||'';
   document.getElementById('lbl-patente').textContent=estado.patente+' — '+estado.empresa;
@@ -2589,7 +2611,7 @@ function iniciarCarga(){
     destino:document.getElementById('destino').value,
     empresa:document.getElementById('empresa').value||'—',
     fecha:document.getElementById('fecha').value,
-    nombreDe:document.getElementById('nombre-de').value,
+    nombreDe:nombreDeLeer('nombre-de'),
     comprador:document.getElementById('comprador').value||'—',
     observaciones:document.getElementById('observaciones').value||''
   };
@@ -2811,7 +2833,7 @@ function completarCarga(){
       <tr><td style="padding:6px 0;color:var(--muted)">Carta N°</td><td style="text-align:right">${estado.carta}</td></tr>
       <tr><td style="padding:6px 0;color:var(--muted)">Producto</td><td style="text-align:right">${estado.producto}</td></tr>
       <tr><td style="padding:6px 0;color:var(--muted)">Destino</td><td style="text-align:right">${estado.destino}</td></tr>
-      <tr><td style="padding:6px 0;color:var(--muted)">A nombre de</td><td style="text-align:right;font-weight:700">${estado.nombreDe}</td></tr>
+      <tr><td style="padding:6px 0;color:var(--muted)">A nombre de</td><td style="text-align:right;font-weight:700">${escNom(estado.nombreDe)}</td></tr>
       <tr><td style="padding:6px 0;color:var(--muted)">Comprador</td><td style="text-align:right">${estado.comprador||'—'}</td></tr>
       ${estado.observaciones?`<tr><td style="padding:6px 0;color:var(--muted)">Observaciones</td><td style="text-align:right">${estado.observaciones}</td></tr>`:''}
       <tr style="border-top:1px solid var(--border)">
