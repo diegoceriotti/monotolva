@@ -269,6 +269,7 @@ setTimeout(function(){
         <div><label>A nombre de</label><select id="edit-c-nombrede"><option>Diego</option><option>Hernán</option></select></div>
       </div>
       <div class="grid2" style="margin-bottom:10px">
+        <div><label>Campaña</label><select id="edit-c-camp"></select></div>
         <div><label>Comprador</label><input id="edit-c-comprador"></div>
         <div><label>Observaciones</label><input id="edit-c-observaciones"></div>
       </div>
@@ -298,6 +299,7 @@ setTimeout(function(){
         </div>
       </div>
       <div style="margin-bottom:10px"><label>Lote</label><input id="edit-s-lote"></div>
+      <div style="margin-bottom:10px"><label>Campaña</label><select id="edit-s-camp"></select></div>
       <div style="margin-bottom:10px">
         <label>Pesadas (kg de cada descarga)</label>
         <div id="edit-s-pesadas"></div>
@@ -330,7 +332,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12)
+    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12) + campaña editable (09/12)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 </div>
@@ -576,12 +578,29 @@ function campDeFecha(f){
 function campDeHoy(){return campDeFecha(new Date().toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'}));}
 let filtroCamp=(function(){try{const v=localStorage.getItem('monotolva_camp_filtro');return v===null?campDeHoy():v;}catch(e){return campDeHoy();}})();
 function campCoincide(fecha){return !filtroCamp||campDeFecha(fecha)===filtroCamp;}
+// Si el registro tiene campaña cargada a mano (r.camp) manda esa; si no, la que sale de la fecha.
+function campDeReg(r,fecha){return (r&&r.camp)||campDeFecha(fecha);}
+function campCoincideReg(r,fecha){return !filtroCamp||campDeReg(r,fecha)===filtroCamp;}
+function listaCamps(extra){
+  const set=new Set([campDeHoy()]);
+  const h=campDeHoy(), ini=parseInt(h.slice(0,4),10);
+  set.add((ini-1)+'/'+String(ini).slice(2)); set.add((ini+1)+'/'+String(ini+2).slice(2));
+  if(extra)set.add(extra);
+  (ultimoHistorialCamiones||[]).forEach(c=>{const k=campDeReg(c,c&&c.fecha);if(k)set.add(k);});
+  (ultimoHistorialSilobolsas||[]).forEach(sb=>{if(sb&&sb.camp)set.add(sb.camp);(sb&&sb.aportes||[]).forEach(a=>{const k=campDeReg(sb,a.fecha||sb.fecha);if(k)set.add(k);});});
+  return [...set].sort().reverse();
+}
+function llenarSelCamp(id,actual){
+  const el=document.getElementById(id);if(!el)return;
+  el.innerHTML='<option value="">Automática (según la fecha)</option>'+listaCamps(actual).map(k=>'<option value="'+k+'">'+k+'</option>').join('');
+  el.value=actual||'';
+}
 function refrescarCampOpts(){
   const sel=document.getElementById('filtro-camp');if(!sel)return;
   const set=new Set([campDeHoy()]);
   if(filtroCamp)set.add(filtroCamp);
-  (ultimoHistorialCamiones||[]).forEach(c=>{const k=campDeFecha(c&&c.fecha);if(k)set.add(k);});
-  (ultimoHistorialSilobolsas||[]).forEach(sb=>{(sb&&sb.aportes||[]).forEach(a=>{const k=campDeFecha(a.fecha||sb.fecha);if(k)set.add(k);});});
+  (ultimoHistorialCamiones||[]).forEach(c=>{const k=campDeReg(c,c&&c.fecha);if(k)set.add(k);});
+  (ultimoHistorialSilobolsas||[]).forEach(sb=>{(sb&&sb.aportes||[]).forEach(a=>{const k=campDeReg(sb,a.fecha||sb.fecha);if(k)set.add(k);});});
   (ultimoAjustes||[]).forEach(a=>{const k=campDeFecha(a.fecha);if(k)set.add(k);});
   const l=[...set].sort().reverse();
   sel.innerHTML='<option value="">Todas las campañas</option>'+l.map(k=>'<option value="'+k+'"'+(k===filtroCamp?' selected':'')+'>'+k+(k===campDeHoy()?' (actual)':'')+'</option>').join('');
@@ -636,7 +655,7 @@ function silosDelLote(){
     (sb.aportes||[]).forEach(a=>{
       if(!loteCoincide(a.lote||sb.lote))return;
       if(filtroFecha&&fechaARaISO(a.fecha||sb.fecha)!==filtroFecha)return;
-      if(!campCoincide(a.fecha||sb.fecha))return;
+      if(!campCoincideReg(sb,a.fecha||sb.fecha))return;
       out.push({sb,a,kg:a.kg||0});
     });
   });
@@ -841,7 +860,7 @@ function obtenerCamionesFiltrados(lista){
   if(filtroDestino)conIdx=conIdx.filter(({c})=>c.destino===filtroDestino);
   if(filtroCarta)conIdx=conIdx.filter(({c})=>(c.carta||'').toLowerCase().includes(filtroCarta));
   if(filtroChofer)conIdx=conIdx.filter(({c})=>(c.chofer||'').toLowerCase().includes(filtroChofer));
-  if(filtroCamp)conIdx=conIdx.filter(({c})=>campCoincide(c.fecha));
+  if(filtroCamp)conIdx=conIdx.filter(({c})=>campCoincideReg(c,c.fecha));
   if(filtroLote)conIdx=conIdx.filter(({c})=>loteCoincide(c.lote)||(c.descargas||[]).some(d=>loteCoincide(d.lote)));
   if(filtroComprador)conIdx=conIdx.filter(({c})=>(c.comprador||'').toLowerCase().includes(filtroComprador));
   if(filtroProducto)conIdx=conIdx.filter(({c})=>c.producto===filtroProducto);
@@ -974,6 +993,7 @@ function abrirEdicionCamion(idx){
   document.getElementById('edit-c-nombrede').value=c.nombreDe||'Diego';
   document.getElementById('edit-c-comprador').value=c.comprador||'';
   document.getElementById('edit-c-observaciones').value=c.observaciones||'';
+  llenarSelCamp('edit-c-camp',c.camp||'');
   armarEditorKg(c);
   const panel=document.getElementById('panel-editar-camion');
   panel.style.display='block';
@@ -1042,6 +1062,7 @@ function guardarEdicionCamion(){
     nombreDe: document.getElementById('edit-c-nombrede').value,
     comprador: document.getElementById('edit-c-comprador').value||'—',
     observaciones: document.getElementById('edit-c-observaciones').value||'',
+    camp: document.getElementById('edit-c-camp').value||null,
     ultimaEdicion: Date.now()
   };
   if(cupoNuevo && cupoNuevo>=100) cambios.cupo=cupoNuevo;
@@ -1149,6 +1170,7 @@ function abrirEdicionSilobolsa(idx){
   document.getElementById('edit-s-numero').value=s.numero||'';
   document.getElementById('edit-s-producto').value=s.producto||'Soja';
   document.getElementById('edit-s-lote').value=s.lote||'';
+  llenarSelCamp('edit-s-camp',s.camp||'');
   sEditRows=(s.aportes||[]).map(a=>({ref:a,num:a.num,hora:a.hora||'',fecha:a.fecha||s.fecha||'',orig:a.kg,kg:a.kg,lote:a.lote||s.lote||'',origLote:a.lote||s.lote||'',nuevo:false,quitada:false}));
   renderPesadasSEdit();
   const panel=document.getElementById('panel-editar-silobolsa');
@@ -1167,6 +1189,7 @@ function guardarEdicionSilobolsa(){
     numero,
     producto: document.getElementById('edit-s-producto').value,
     lote: document.getElementById('edit-s-lote').value,
+    camp: document.getElementById('edit-s-camp').value||null,
     ultimaEdicion: Date.now()
   };
   // Pesadas
