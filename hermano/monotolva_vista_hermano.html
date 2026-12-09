@@ -294,6 +294,7 @@ setTimeout(function(){
         <button class="primary" onclick="guardarEdicionCamion()"><i class="ti ti-check"></i> Guardar</button>
       </div>
     </div>
+    <div id="balance-reparto" style="margin-bottom:10px"></div>
     <div id="lista-camiones"><div class="vacio">Sin datos todavía...</div></div>
   </div>
 
@@ -342,7 +343,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12) + campaña editable (09/12) + silobolsas por campaña (09/12) + reporte sin hojas en blanco (09/12) + filtro y carga "a nombre de" otros (09/12) + nombres combinables (09/12) + Excel igual al PDF (09/12)
+    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12) + campaña editable (09/12) + silobolsas por campaña (09/12) + reporte sin hojas en blanco (09/12) + filtro y carga "a nombre de" otros (09/12) + nombres combinables (09/12) + Excel igual al PDF (09/12) + reparto Diego/Hernán (09/12)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 </div>
@@ -1077,9 +1078,36 @@ function renderFilaCamion(c, idx, idDetalle){
   </div>`;
 }
 
+// Reparto Diego / Hernán por cereal en la campaña (la elegida en el filtro, o la de hoy). No depende de los otros filtros.
+function renderBalanceReparto(lista){
+  const box=document.getElementById('balance-reparto'); if(!box)return;
+  try{
+    const camp=filtroCamp||campDeHoy(), por={};
+    (lista||[]).forEach(c=>{
+      if(!c||c.borrado||campDeReg(c,c.fecha)!==camp)return;
+      if(c.nombreDe!=='Diego'&&c.nombreDe!=='Hernán')return;
+      const p=c.producto||'Sin cereal';
+      const o=por[p]||(por[p]={Diego:{kg:0,n:0},'Hernán':{kg:0,n:0}});
+      o[c.nombreDe].kg+=c.cargado||0; o[c.nombreDe].n++;
+    });
+    const prods=Object.keys(por).sort();
+    if(!prods.length){box.innerHTML='';return;}
+    const f=n=>fmt(Math.round(n));
+    box.innerHTML='<div style="background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:10px 12px">'+
+      '<div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:6px">Reparto Diego / Hernán · campaña '+camp+'</div>'+
+      prods.map(p=>{
+        const d=por[p].Diego, h=por[p]['Hernán'], dif=d.kg-h.kg, par=Math.abs(dif)<1000;
+        return '<div style="padding:6px 0;border-top:1px solid var(--border)"><div style="font-weight:800;font-size:13px">'+p+'</div>'+
+          '<div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:#e0b84d;font-weight:700">Diego</span><span>'+f(d.kg)+' kg · '+d.n+' cam.</span></div>'+
+          '<div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:#6fc2d6;font-weight:700">Hernán</span><span>'+f(h.kg)+' kg · '+h.n+' cam.</span></div>'+
+          '<div style="font-size:12px;font-weight:800;color:'+(par?'var(--green)':'var(--yellow)')+'">'+(par?'Parejos':'Diferencia '+f(Math.abs(dif))+' kg a favor de '+(dif>0?'Diego':'Hernán')+' → le toca a '+(dif>0?'Hernán':'Diego'))+'</div></div>';
+      }).join('')+'</div>';
+  }catch(e){box.innerHTML='';}
+}
 function renderCamiones(lista){
   const cont=document.getElementById('lista-camiones');
   ultimoHistorialCamiones=lista;
+  renderBalanceReparto(lista);
   refrescarNombreOpts();
   refrescarCampOpts();
   if(!lista.length){cont.innerHTML='<div class="vacio">Sin datos todavía...</div>';return;}

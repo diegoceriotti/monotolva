@@ -211,7 +211,7 @@ setTimeout(function(){
           <div><label>N° carta de porte</label><input id="carta" placeholder="Ej: 00012345"></div>
           <div>
             <label>Producto</label>
-            <select id="producto">
+            <select id="producto" onchange="sugerirNombre()">
               <option>Soja</option><option>Maíz</option><option>Trigo</option>
               <option>Girasol</option><option>Sorgo</option><option>Otro</option>
             </select>
@@ -236,6 +236,7 @@ setTimeout(function(){
             <input id="nombre-de-otro" placeholder="Escribí el nombre" style="display:none;margin-top:6px">
           </div>
         </div>
+        <div id="balance-nombres" style="margin:10px 0;padding:10px 12px;border-radius:8px;background:var(--panel-2);border:1px solid var(--border)"></div>
         <div class="grid2" style="margin-top:10px">
           <div><label>Comprador</label><input id="comprador" placeholder="Ej: Roagro"></div>
           <div><label>Observaciones</label><input id="observaciones" placeholder="Ej: vendido / a stock / a fijar"></div>
@@ -773,7 +774,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-10 · lotes v7h + editar pesadas y ensayos (25/11) + lote por descarga (26/11) + a nombre de otros (09/12) (PRUEBA)
+    Monotolva — versión 2026-10-10 · lotes v7h + editar pesadas y ensayos (25/11) + lote por descarga (26/11) + a nombre de otros (09/12) + reparto Diego/Hernán (09/12) (PRUEBA)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 
@@ -979,6 +980,7 @@ function nombreDeCambio(selId){
   t.style.display=(s.value==='__otro__')?'block':'none';
   if(s.value==='__otro__')t.focus();
 }
+const BAL_CAMP_PROPIA=true;
 const NOMBRE_COLOR={
   'Diego': {bg:'#3a2f10',txt:'#e0b84d'},
   'Hernán':{bg:'#132c33',txt:'#6fc2d6'},
@@ -2880,7 +2882,7 @@ function nuevoCamion(){
   document.getElementById('barra-tolva').style.width='0%';
   document.getElementById('lbl-tolva-pct').textContent='—';
   document.getElementById('fecha').valueAsDate=new Date();
-  document.getElementById('nombre-de').value='Diego';
+  document.getElementById('nombre-de').value='Diego';sugerirNombre();
   document.getElementById('historial-descargas').innerHTML='<div style="font-size:13px;color:var(--muted)">Sin registros aún...</div>';
   document.getElementById('resumen-final').style.display='none';
   ['pantalla-carga','pantalla-cierre'].forEach(id=>document.getElementById(id).style.display='none');
@@ -2888,6 +2890,53 @@ function nuevoCamion(){
   estado={cupo:0,cargado:0,descargas:[],patente:'',chofer:'',carta:'',producto:'',lote:'',destino:'',empresa:'',fecha:'',nombreDe:''};
   guardarSesionActiva();
 }
+
+
+// ── Reparto Diego / Hernán por cereal y campaña (sugiere a quién le toca el próximo camión) ──
+function balCampDeFecha(f){
+  if(!f)return '';
+  let d,m,y;
+  if(/^\d{4}-\d{2}-\d{2}/.test(f)){[y,m,d]=f.slice(0,10).split('-').map(Number);}
+  else{const p=String(f).split('/').map(Number);if(p.length!==3||p.some(isNaN))return '';[d,m,y]=p;if(y<100)y+=2000;}
+  const ini=m>=7?y:y-1;
+  return ini+'/'+String(ini+1).slice(2);
+}
+function balCampDe(c){return BAL_CAMP_PROPIA?(c.camp||''):((c&&c.camp)||balCampDeFecha(c.fecha));}
+function balCampHoy(){return BAL_CAMP_PROPIA?campActual:balCampDeFecha(new Date().toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'}));}
+function balanceNombres(prod){
+  const ca=balCampHoy(), r={Diego:{kg:0,n:0},'Hernán':{kg:0,n:0}};
+  cargasDelDia.forEach(c=>{
+    if(!c||c.borrado||c.producto!==prod||balCampDe(c)!==ca)return;
+    if(r[c.nombreDe]){r[c.nombreDe].kg+=c.cargado||0;r[c.nombreDe].n++;}
+  });
+  return {r,camp:ca};
+}
+function balQuienToca(prod){
+  const {r}=balanceNombres(prod), dif=r.Diego.kg-r['Hernán'].kg;
+  if(Math.abs(dif)<1000)return {quien:'',dif,r};
+  return {quien:dif>0?'Hernán':'Diego',dif:Math.abs(dif),r};
+}
+function renderBalanceNombres(){
+  try{
+    const box=document.getElementById('balance-nombres'); if(!box)return;
+    const prod=document.getElementById('producto').value;
+    const {camp}=balanceNombres(prod), q=balQuienToca(prod), r=q.r;
+    const f=n=>Number(Math.round(n)).toLocaleString('es-AR');
+    box.innerHTML='<div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:4px">Reparto de '+escNom(prod)+(camp?' · campaña '+escNom(camp):'')+'</div>'+
+      '<div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:#e0b84d;font-weight:700">Diego</span><span>'+f(r.Diego.kg)+' kg · '+r.Diego.n+' cam.</span></div>'+
+      '<div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:#6fc2d6;font-weight:700">Hernán</span><span>'+f(r['Hernán'].kg)+' kg · '+r['Hernán'].n+' cam.</span></div>'+
+      '<div style="margin-top:6px;font-size:13px;font-weight:800;color:'+(q.quien?'var(--yellow)':'var(--green)')+'">'+(q.quien?'Le toca a '+q.quien+' (tiene '+f(q.dif)+' kg menos)':(r.Diego.kg+r['Hernán'].kg?'Van parejos':'Sin camiones de este cereal en la campaña'))+'</div>';
+  }catch(e){}
+}
+function sugerirNombre(){
+  try{
+    const q=balQuienToca(document.getElementById('producto').value);
+    if(q.quien){document.getElementById('nombre-de').value=q.quien;nombreDeCambio('nombre-de');}
+    renderBalanceNombres();
+  }catch(e){}
+}
+setInterval(renderBalanceNombres,4000);
+setTimeout(sugerirNombre,1500);
 
 document.getElementById('cap-tolva').addEventListener('input',()=>actualizarNivelTolvaBar(pesoBT!==null?pesoBT:0));
 document.getElementById('sb-cap-tolva').addEventListener('input',()=>actualizarNivelTolvaBarSb(pesoBT!==null?pesoBT:0));
