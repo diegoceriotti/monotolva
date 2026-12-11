@@ -397,7 +397,7 @@ setTimeout(function(){
       </div>
 
       <div class="grid2-btn">
-        <button class="blue" onclick="completarCarga()"><i class="ti ti-flag"></i> Cerrar carga</button>
+        <button class="blue" onclick="cerrarCargaManual()"><i class="ti ti-flag"></i> Cerrar carga</button>
         <button class="danger" onclick="nuevoCamion()"><i class="ti ti-trash"></i> Descartar camión</button>
       </div>
     </div>
@@ -725,7 +725,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-07 + aviso al descartar + combinado apagado (03/11) + editar pesadas y ensayos (25/11) + lote por descarga (26/11) + a nombre de otros (09/12) + reparto Diego/Hernán (09/12)
+    Monotolva — versión 2026-10-07 + aviso al descartar + combinado apagado (03/11) + editar pesadas y ensayos (25/11) + lote por descarga (26/11) + a nombre de otros (09/12) + reparto Diego/Hernán (09/12) + aviso al cerrar con cupo sin completar (11/12)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 
@@ -845,7 +845,7 @@ function mergearPorId(local, remoto){
       }
     }
   });
-  return resultado;
+  return resultado.filter(r=>!(r&&r.borrado));
 }
 
 function syncFirebaseHistorial(){
@@ -2403,6 +2403,18 @@ function renderHistorial(){
     </div>`).join('');
 }
 
+
+// Evita cerrar un camión por error: si falta cargar bastante para completar el cupo, pregunta antes.
+function cerrarCargaManual(){
+  try{
+    const cargado=(typeof compartidoActivo!=='undefined'&&compartidoActivo)?cargadoCombinado:estado.cargado;
+    const falta=(estado.cupo||0)-(cargado||0);
+    if(falta>500){
+      if(!confirm('Todavía faltan '+fmt(Math.round(falta))+' kg para completar la carta de porte ('+fmt(Math.round(cargado))+' de '+fmt(Math.round(estado.cupo))+' kg).\n\n¿Cerrar el camión igual?'))return;
+    }
+  }catch(e){}
+  completarCarga();
+}
 function completarCarga(){
   faltaActualCamion=null;
   descargaCamionEnCurso=false;

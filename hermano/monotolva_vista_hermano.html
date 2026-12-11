@@ -302,6 +302,12 @@ setTimeout(function(){
         <button type="button" id="edit-c-kg-agregar" onclick="agregarFilaDescarga()" style="margin-top:4px;padding:8px 12px;border-radius:8px;border:1.5px dashed var(--border);background:transparent;color:var(--text);font-size:12px;font-weight:800;cursor:pointer">+ Agregar descarga</button>
         <div id="edit-c-kg-resumen" style="font-size:12px;font-weight:700;margin-top:4px"></div>
       </div>
+      <div id="edit-c-unir-box" style="display:none;margin-bottom:10px;padding:10px;border:1.5px dashed var(--border);border-radius:8px">
+        <label>Unir con otro registro del mismo camión (misma patente y carta)</label>
+        <select id="edit-c-unir" style="margin-bottom:6px"></select>
+        <button type="button" onclick="unirCamion()" style="width:100%"><i class="ti ti-arrows-join"></i> Unir en este camión</button>
+        <div id="edit-c-unir-msg" style="font-size:12px;margin-top:4px;color:var(--muted)">Suma las descargas y los kg, deja el cupo más alto y saca el otro registro del listado (queda guardado, no se pierde).</div>
+      </div>
       <div class="grid2">
         <button onclick="cerrarEdicionCamion()" style="background:transparent"><i class="ti ti-x"></i> Cancelar</button>
         <button class="primary" onclick="guardarEdicionCamion()"><i class="ti ti-check"></i> Guardar</button>
@@ -463,7 +469,7 @@ setTimeout(function(){
   </div>
 
   <div style="text-align:center;font-size:11px;color:var(--muted);padding:1rem 0 0.5rem">
-    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12) + campaña editable (09/12) + silobolsas por campaña (09/12) + reporte sin hojas en blanco (09/12) + filtro y carga "a nombre de" otros (09/12) + nombres combinables (09/12) + Excel igual al PDF (09/12) + reparto Diego/Hernán (09/12) + carta de porte: libreta y ficha (09/12) con formato ARCA
+    Monotolva — versión 2026-10-07 + kg por descarga y agregar descarga (17/11) + editar pesadas (25/11) + lote por descarga (26/11) + reporte por lote (29/11) + rinde por ha con silobolsas (29/11) + ajustes de lote (01/12) + silobolsa resumida (01/12) + filtro por campaña (05/12) + campaña editable (09/12) + silobolsas por campaña (09/12) + reporte sin hojas en blanco (09/12) + filtro y carga "a nombre de" otros (09/12) + nombres combinables (09/12) + Excel igual al PDF (09/12) + reparto Diego/Hernán (09/12) + carta de porte: libreta y ficha (09/12) con formato ARCA + unir camiones (11/12)
   </div>
   <div id="sesion-estado" style="text-align:center;font-size:11px;color:var(--muted);padding:0 0 1rem"></div>
 </div>
@@ -629,7 +635,7 @@ db.ref('historial').on('value', snap=>{
   renderCamiones(data.camiones||[]);
   renderSilobolsas(data.silobolsas||[]);
   renderEnsayos(data.ensayos||[]);
-  renderTotales(data.camiones||[], data.ensayos||[]);
+  renderTotales((data.camiones||[]).filter(c=>c&&!c.borrado), data.ensayos||[]);
 });
 
 // ── AJUSTES MANUALES DE LOTE (nodo aparte, no se pisa con el sync de la tablet) ──
@@ -1163,7 +1169,7 @@ function kgFiltro(c){
   return ds.filter(d=>loteCoincide(d.lote||c.lote)).reduce((s,d)=>s+(d.kg||0),0);
 }
 function obtenerCamionesFiltrados(lista){
-  let conIdx=lista.map((c,idx)=>({c,idx}));
+  let conIdx=lista.map((c,idx)=>({c,idx})).filter(({c})=>c&&!c.borrado);
   if(filtroFecha)conIdx=conIdx.filter(({c})=>fechaARaISO(c.fecha)===filtroFecha);
   if(filtroDestino)conIdx=conIdx.filter(({c})=>c.destino===filtroDestino);
   if(filtroCarta)conIdx=conIdx.filter(({c})=>(c.carta||'').toLowerCase().includes(filtroCarta));
@@ -1320,6 +1326,7 @@ function abrirEdicionCamion(idx){
   const c=ultimoHistorialCamiones[idx];
   if(!c)return;
   editandoCamionIdx=idx;
+  cargarCandidatosUnir(idx);
   document.getElementById('edit-c-patente').value=c.patente||'';
   document.getElementById('edit-c-chofer').value=c.chofer||'';
   document.getElementById('edit-c-empresa').value=c.empresa||'';
@@ -1782,6 +1789,49 @@ function cpeCopiar(){
   const ok=()=>{const b=document.getElementById('cpe-copiar');b.textContent='¡Copiado!';setTimeout(()=>{b.innerHTML='<i class="ti ti-copy"></i> Copiar ficha';},1500);};
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok).catch(()=>{});}
   else{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok();}catch(e){}ta.remove();}
+}
+
+
+// ── UNIR dos registros del mismo camión (ej: se cerró la carga por error y se siguió en otro registro) ──
+function cargarCandidatosUnir(idx){
+  const box=document.getElementById('edit-c-unir-box'), sel=document.getElementById('edit-c-unir'); if(!box||!sel)return;
+  const c=ultimoHistorialCamiones[idx]||{};
+  const norm=t=>String(t||'').trim().toUpperCase();
+  const cand=[];
+  (ultimoHistorialCamiones||[]).forEach((o,i)=>{
+    if(i===idx||!o||o.borrado)return;
+    if(norm(o.patente)&&norm(o.patente)===norm(c.patente)&&norm(o.carta)===norm(c.carta))cand.push({o,i});
+  });
+  sel.innerHTML=cand.map(({o,i})=>'<option value="'+i+'">'+escH((o.fecha||'')+' · '+fmt(Math.round(o.cargado||0))+' kg · cupo '+fmt(Math.round(o.cupo||0))+' kg')+'</option>').join('');
+  box.style.display=cand.length?'block':'none';
+  document.getElementById('edit-c-unir-msg').style.color='var(--muted)';
+}
+function unirCamion(){
+  const iA=editandoCamionIdx, iB=Number(document.getElementById('edit-c-unir').value);
+  const A=ultimoHistorialCamiones[iA], B=ultimoHistorialCamiones[iB];
+  const msg=document.getElementById('edit-c-unir-msg');
+  if(!A||!B||iA===iB)return;
+  const dA=(A.descargas||[]), dB=(B.descargas||[]);
+  const desc=dA.concat(dB).map((d,i)=>Object.assign({},d,{num:i+1}));
+  const cargado=desc.length?desc.reduce((t,d)=>t+(d.kg||0),0):((A.cargado||0)+(B.cargado||0));
+  const cupo=Math.max(A.cupo||0,B.cupo||0);
+  if(!confirm('¿Unir en este camión los '+fmt(Math.round(B.cargado||0))+' kg del otro registro?\n\nQueda: '+fmt(Math.round(cargado))+' kg de un cupo de '+fmt(Math.round(cupo))+' kg ('+(cargado-cupo>=0?'+':'')+fmt(Math.round(cargado-cupo))+' kg).\nEl otro registro sale del listado (queda guardado).'))return;
+  const lotes=[];
+  desc.forEach(d=>{const l=d.lote||''; if(l&&!lotes.includes(l))lotes.push(l);});
+  if(!lotes.length)[A.lote,B.lote].forEach(l=>{if(l&&!lotes.includes(l))lotes.push(l);});
+  const ahora=Date.now(), base='historial/camiones/';
+  const up={};
+  up[base+iA+'/descargas']=desc;
+  up[base+iA+'/cargado']=cargado;
+  up[base+iA+'/cupo']=cupo;
+  up[base+iA+'/diff']=cargado-cupo;
+  if(lotes.length)up[base+iA+'/lote']=lotes.join(' + ');
+  up[base+iA+'/ultimaEdicion']=ahora;
+  up[base+iB+'/borrado']=true;
+  up[base+iB+'/unidoA']=A.id||('idx'+iA);
+  up[base+iB+'/ultimaEdicion']=ahora;
+  msg.style.color='var(--muted)'; msg.textContent='Uniendo…';
+  db.ref().update(up).then(()=>{cerrarEdicionCamion();}).catch(e=>{msg.style.color='#e5534b';msg.textContent='No se pudo unir: '+(e&&e.message?e.message:e);});
 }
 
 // ── TABS ──────────────────────────────────────────────
